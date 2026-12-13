@@ -1,7 +1,8 @@
 // 1 曲を walzer の曲ファイルにする。使い方: node tools/ikkyoku.mjs 種 出力.music.js [様式] 。KAZU=n で頭から n 場面だけ、DAKE=楽器,楽器 でその楽器だけ
 import { writeFileSync } from "node:fs";
-import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, GAKKI, setNerai, setGtrHizumi } from "../fusion.js";
+import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, GAKKI, setNerai, setGtrHizumi, setSynIro } from "../fusion.js";
 if (process.env.HIZUMI) setGtrHizumi(process.env.HIZUMI);
+if (process.env.SYN) setSynIro(+process.env.SYN);   // シンセリードの音色を番号で決め打ち
 if (process.env.NERAI) setNerai(JSON.parse(process.env.NERAI));
 const seed = +process.argv[2] || 1, r = ransuu(seed), kyoku = tsukuruKyoku(r, null, null, process.argv[4] || null), yaku = shinkou(kyoku, r).slice(+process.env.KARA || 0, +process.env.KAZU || 99), jou = {};
 const wa = {}; let bar = 0; const hyou = [];

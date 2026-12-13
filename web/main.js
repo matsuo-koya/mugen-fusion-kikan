@@ -1,7 +1,7 @@
 // 無限フュージョン機関の画面側(無限ジャズコンボの画面を元にしている)。64 小節の輪を walzer に鳴らさせ、鳴っている所より先の小節だけを書き足し続ける。
 import { Player } from "../walzer/src/index.ts";
 import { tsukuruButai } from "./butai.js";
-import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, yonDare, HENSEI } from "../fusion.js";
+import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, yonDare, HENSEI, synIro } from "../fusion.js";
 
 // walzer 0.2.0 は ±1 を少しでも超えた音源を無効として曲ごと止める。Chrome が MP3 を戻すと 1.00006 が 1 つ出る
 // (FluidR3 のウッドベース)ので、戻した直後に ±1 へ収める。
@@ -79,7 +79,7 @@ function mawaru() {
 function egaku() {
   const h = J.hyou[J.ima]; if (!h) return; const ky = h.kyoku;
   $("#dai").textContent = ky.dai; $("#ban").textContent = "No. " + String(ky.ban).padStart(2, "0");
-  $("#shousai").textContent = `${ky.henseiNa}　${ky.kata.na}　${ky.chou}　♩= ${ky.tempo}`;
+  $("#shousai").textContent = `${ky.henseiNa}　${ky.kata.na}　${ky.chou}　♩= ${ky.tempo}　シンセ: ${synIro(ky).na}`;
   $("#yaku").textContent = yakuNa(h.yaku);
   const hyou = $("#hyou");
   if (hyou.dataset.ban !== String(ky.ban)) {
@@ -321,7 +321,7 @@ function egakuRokuga(d) {
   x.fillStyle = IRO.shu; x.fillRect(64, 208, yw, 46); x.fillStyle = IRO.ai; x.fillText(yn, 80, 242);
   const naka = !koko || h.yaku.shu === "hajime" || h.yaku.shu === "owari" ? -1 : h.b;
   if (naka >= 0) { x.fillStyle = "#b9c6d8"; x.font = `400 20px ${M}`; x.fillText(`${naka + 1} / ${ky.nagasa}`, 80 + yw, 240); }
-  x.textAlign = "right"; x.font = `700 18px ${N}`; x.fillStyle = IRO.kami; x.fillText("無 限 ジ ャ ズ コ ン ボ", RW - 64, 60);
+  x.textAlign = "right"; x.font = `700 18px ${N}`; x.fillStyle = IRO.kami; x.fillText("無 限 フ ュ ー ジ ョ ン 機 関", RW - 64, 60);
   const retsu = ky.nagasa === 12 ? 4 : 8, gyou = Math.ceil(ky.nagasa / retsu), mw = retsu === 4 ? 112 : 84, mh = 40, gx = RW - 64 - mw * retsu, gy = 80;   // 進行の表(右上)
   x.fillStyle = "rgba(13,43,82,.6)"; x.fillRect(gx, gy, mw * retsu, mh * gyou);
   x.font = `600 ${retsu === 4 ? 17 : 14}px ${M}`; x.textAlign = "center";
@@ -335,7 +335,7 @@ function egakuRokuga(d) {
 function egakuRokugaHeimen(d) {
   const x = roku.x, h = J.hyou[Math.max(0, J.ima)], ky = (h && h.kyoku) || roku.kyoku, F = "Oswald, 'Zen Kaku Gothic New', 'Hiragino Sans', sans-serif", N = "'Zen Kaku Gothic New', 'Hiragino Sans', sans-serif", M = "'JetBrains Mono', Menlo, monospace";
   x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = IRO.ai; x.fillRect(0, 0, RW, RH); x.textBaseline = "alphabetic"; x.textAlign = "left";
-  x.fillStyle = IRO.kami; x.font = `700 22px ${N}`; x.fillText("無 限 ジ ャ ズ コ ン ボ", 80, 70); x.fillRect(80, 86, RW - 160, 4);
+  x.fillStyle = IRO.kami; x.font = `700 22px ${N}`; x.fillText("無 限 フ ュ ー ジ ョ ン 機 関", 80, 70); x.fillRect(80, 86, RW - 160, 4);
   x.textAlign = "right"; x.font = `400 18px ${M}`; x.fillStyle = "#b9c6d8"; x.fillText("種 " + seed, RW - 80, 70); x.textAlign = "left";
   x.fillStyle = IRO.shu; x.font = `700 30px ${F}`; x.fillText("No. " + String(ky.ban).padStart(2, "0"), 80, 144);
   x.fillStyle = IRO.kami; let ookisa = 128; do { x.font = `700 ${ookisa}px ${F}`; ookisa -= 6; } while (x.measureText(ky.dai.toUpperCase()).width > 1080 && ookisa > 50);
@@ -370,7 +370,7 @@ function rokugaHajime(ky) {
   rec.ondataavailable = (e) => { if (e.data.size) kake.push(e.data); };
   rec.onstop = () => { J.tap.disconnect(oto); const blob = new Blob(kake, { type: kata.split(";")[0] }), mp4 = kata.startsWith("video/mp4");
     const owariBan = (J.hyou[Math.max(0, J.ima)] || { kyoku: ky }).kyoku.ban, han = owariBan > ky.ban ? `No${String(ky.ban).padStart(2, "0")}-${String(owariBan).padStart(2, "0")}` : `No${String(ky.ban).padStart(2, "0")}_${ky.dai.replace(/\s+/g, "_")}`;
-    const na = `JazzCombo_${han}_seed${seed}.${mp4 ? "mp4" : "webm"}`;
+    const na = `FusionKikan_${han}_seed${seed}.${mp4 ? "mp4" : "webm"}`;
     J.rokuga = { blob, na, kata, byou: (performance.now() - t0) / 1000 };
     $("#rokugaJou").textContent = `収録しました: ${na}　${(blob.size / 1e6).toFixed(1)} MB${mp4 ? "" : "(このブラウザは MP4 で録れないため WebM)"}`;
     if (!q.get("mute")) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = na; a.click(); }

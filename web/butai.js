@@ -373,11 +373,63 @@ function tsukuruSynth() {
   return { g, egaku(m, tick, dt) { osu(ue, m("syn"), tick, dt); osu(shita, [...m("ep"), ...m("pad"), ...m("brs")], tick, dt); } };
 }
 
+// ---- バブルの頃の音楽番組の照明 ----
+// 奥の壁いっぱいのパーライト(拍で流れ、キックとスネアで光る。電球なので消えるのは遅い)、煙の中を動く光の筋、ネオン管、床の格子、
+// 熱いソロで出る緑のレーザー、クロスフィルターの十字の光。色は桃・水色・紫から、熱が上がると赤・琥珀へ
+function eTex(kaku) { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.translate(64, 64); kaku(x); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
+function tsukuruEnshutsu(scene) {
+  const boke = eTex((x) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, 64); g.addColorStop(0, "#fff"); g.addColorStop(0.18, "rgba(255,255,255,.75)"); g.addColorStop(0.5, "rgba(255,255,255,.16)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-64, -64, 128, 128); });
+  const hoshi = eTex((x) => { for (const [kaku, nagasa, haba] of [[0, 64, 1.6], [Math.PI / 2, 64, 1.6], [Math.PI / 4, 26, 1], [-Math.PI / 4, 26, 1]]) { x.save(); x.rotate(kaku); const g = x.createLinearGradient(-nagasa, 0, nagasa, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "#fff"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-nagasa, -haba, nagasa * 2, haba * 2); x.restore(); } });
+  const hikaru = (o) => ({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, ...o });
+  const g = new T.Group(); scene.add(g);
+  const COOL = [0xff3fa4, 0x25d9ff, 0x7a5cff, 0x25d9ff].map(c => new T.Color(c)), HOT = [0xff3355, 0xffb030, 0xff3fa4, 0xffd27a].map(c => new T.Color(c)), ima = COOL.map(c => c.clone());
+  // パーライトの壁
+  const RETSU = 18, DAN = 4, lamp = [];
+  for (let j = 0; j < DAN; j++) { const hari = new T.Mesh(new T.BoxGeometry(13.6, 0.05, 0.05), new T.MeshBasicMaterial({ color: 0x04060b })); hari.position.set(0, 0.27 + j * 0.75, -6.3); g.add(hari);
+    for (let i = 0; i < RETSU; i++) { const s = new T.Sprite(new T.SpriteMaterial(hikaru({ map: boke, opacity: 0.2 }))); s.position.set((i - (RETSU - 1) / 2) * 0.76, 0.45 + j * 0.75, -6.2); g.add(s); lamp.push({ s, i, j, b: 0.2, hoshi: null }); } }
+  for (const k of [3, 8, 14, 20, 25, 31, 40, 47, 52, 60, 67]) { const l = lamp[k], s = new T.Sprite(new T.SpriteMaterial(hikaru({ map: hoshi, opacity: 0, rotation: 0.12 }))); s.position.copy(l.s.position); s.position.z += 0.05; g.add(s); l.hoshi = s; }
+  // 光の筋と、床に落ちる光
+  const suji = [], sujiG = new T.CylinderGeometry(0.03, 0.62, 1, 28, 1, true).translate(0, -0.5, 0);
+  for (let i = 0; i < 6; i++) { const m = new T.Mesh(sujiG, new T.MeshBasicMaterial(hikaru({ opacity: 0.04, side: T.DoubleSide }))); m.position.set((i - 2.5) * 2.3, 7.4, -4.2); g.add(m);
+    const tamari = new T.Mesh(new T.CircleGeometry(0.95, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial(hikaru({ map: boke, opacity: 0.12 }))); g.add(tamari); suji.push({ m, tamari, i }); }
+  // ネオン管: 稲妻、三角、丸
+  const kan = (ten, tojiru, iro) => { const c = new T.CatmullRomCurve3(ten.map(p => new T.Vector3(p[0], p[1], -6.1)), tojiru, "catmullrom", 0.02);
+    const shin = new T.Mesh(new T.TubeGeometry(c, ten.length * 14, 0.03, 8, tojiru), new T.MeshBasicMaterial({ fog: false })), kasa = new T.Mesh(new T.TubeGeometry(c, ten.length * 14, 0.12, 8, tojiru), new T.MeshBasicMaterial(hikaru({ opacity: 0.3 }))); g.add(shin, kasa); return { shin, kasa, iro }; };
+  const neon = [kan([[-8.9, 2.5], [-7.6, 1.9], [-8.5, 1.4], [-7.3, 0.5]], false, 0), kan([[7.3, 0.5], [8.9, 0.5], [8.1, 1.9]], true, 1), kan(Array.from({ length: 12 }, (_, k) => [8.7 + Math.cos(k / 12 * 2 * Math.PI) * 0.42, 2.5 + Math.sin(k / 12 * 2 * Math.PI) * 0.42]), true, 2)];
+  // 床の格子
+  const kp = []; for (let c = -8; c <= 8; c++) { const h = Math.sqrt(81 - c * c); kp.push(c, 0.006, -h, c, 0.006, h, -h, 0.006, c, h, 0.006, c); }
+  const koushi = new T.LineSegments(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(kp, 3)), new T.LineBasicMaterial(hikaru({ opacity: 0.3 }))); g.add(koushi);
+  // レーザー
+  const HON = 9, lp = new Float32Array(HON * 6), lg = new T.BufferGeometry(); lg.setAttribute("position", new T.BufferAttribute(lp, 3));
+  const laser = new T.LineSegments(lg, new T.LineBasicMaterial(hikaru({ color: 0x10ff60, opacity: 0 }))); laser.frustumCulled = false; g.add(laser);
+  let fu = 0, shou = 0, maeTick = 0; const c0 = new T.Color(), v = new T.Vector3(), SHITA = new T.Vector3(0, -1, 0), SHIRO = new T.Color(0xffffff);
+  return { ugoku({ naru, tick, jikan, dt, at, ba, don, tan }) {
+    if (naru && tick < maeTick - 24) shou++; maeTick = tick; fu += dt * (0.45 + at * 1.1);
+    for (let k = 0; k < 4; k++) ima[k].copy(COOL[k]).lerp(HOT[k], hasamu((at - 0.35) / 0.55));
+    const shu = ba?.shu, haku = shou * 4 + tick / 12, kizami = Math.floor(haku * 2), atsui = at > 0.62;
+    for (const l of lamp) { let t;
+      if (!naru) t = 0.22 + 0.14 * Math.sin(jikan * 0.8 + l.i * 0.45 + l.j);
+      else if (shu === "owari") t = 0.16;
+      else if (shu === "hajime") t = 0.1 + (l.j % 2 ? tan : don) * 0.9;
+      else if (shu === "solo" || shu === "yon") t = ((l.i + l.j * 2 + kizami) % 4 === 0 ? 1 : 0.12) + (atsui ? (l.j % 2 ? tan : don) * 0.7 : 0);
+      else t = 0.2 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(l.i * 0.55 + l.j * 0.9 - haku * Math.PI / 2), 2) + (l.j % 2 ? tan : don) * 0.25;
+      t = Math.min(1, t); l.b += (t - l.b) * Math.min(1, dt / (t > l.b ? 0.03 : 0.16));
+      l.s.material.color.copy(ima[l.j % 4]); l.s.material.opacity = 0.12 + l.b * 0.88; l.s.scale.setScalar(0.6 + l.b * 0.75);
+      if (l.hoshi) { const k = l.b * l.b * l.b; l.hoshi.material.color.copy(ima[l.j % 4]).lerp(SHIRO, 0.6); l.hoshi.material.opacity = k; l.hoshi.scale.setScalar(0.9 + k * 1.6); } }
+    for (const s of suji) { const tx = Math.sin(fu * (0.5 + s.i * 0.07) + s.i * 1.7) * 4.4, tz = -0.4 + Math.cos(fu * 0.41 + s.i * 2.1) * 2.6; v.set(tx - s.m.position.x, -s.m.position.y, tz - s.m.position.z); const L = v.length(); s.m.scale.set(1, L, 1); s.m.quaternion.setFromUnitVectors(SHITA, v.divideScalar(L)); s.tamari.position.set(tx, 0.012 + s.i * 0.001, tz);
+      const c = ima[s.i % 4], o = !naru ? 0.03 : shu === "owari" ? 0.015 : 0.035 + at * 0.03; s.m.material.color.copy(c); s.m.material.opacity += (o - s.m.material.opacity) * Math.min(1, dt * 2); s.tamari.material.color.copy(c); s.tamari.material.opacity = s.m.material.opacity * 5; }
+    neon.forEach((n, k) => { const c = ima[n.iro], chira = 0.9 + 0.1 * Math.sin(jikan * 31 + k * 2); n.kasa.material.color.copy(c); n.kasa.material.opacity = 0.3 * chira; n.shin.material.color.copy(c).lerp(SHIRO, 0.55); });
+    koushi.material.color.copy(ima[0]).lerp(ima[1], 0.5 + 0.5 * Math.sin(fu * 0.3)); koushi.material.opacity = 0.34 + (naru ? don * 0.12 : 0);
+    { const o = naru && (shu === "solo" || shu === "yon") && atsui ? 0.8 : 0; laser.material.opacity += (o - laser.material.opacity) * Math.min(1, dt * 2.5); laser.visible = laser.material.opacity > 0.01;
+      if (laser.visible) { const haba = 3.4 + 2.4 * Math.sin(fu * 0.9), yure = Math.sin(fu * 0.6) * 2.2; for (let k = 0; k < HON; k++) { lp.set([0, 3.3, -6, (k - 4) / 4 * haba + yure, 0.03, 3.2], k * 6); } lg.attributes.position.needsUpdate = true; } }
+  } };
+}
 export function tsukuruButai(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const scene = new T.Scene(); scene.background = new T.Color(IRO.ai); scene.fog = new T.Fog(IRO.ai, 11, 24);
   const camera = new T.PerspectiveCamera(36, 2.26, 0.1, 60);
-  const yuka = new T.Mesh(new T.CircleGeometry(9, 72).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: IRO.yuka, roughness: 0.85 })); scene.add(yuka);
+  const yuka = new T.Mesh(new T.CircleGeometry(9, 72).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: IRO.yuka, roughness: 0.32, metalness: 0.25 })); scene.add(yuka);   // つやのある黒い床
+  const enshutsu = tsukuruEnshutsu(scene);
   for (const r of [2.2, 4.4, 6.6]) { const wa = new T.Mesh(new T.RingGeometry(r, r + 0.02, 96).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: IRO.kami, transparent: true, opacity: 0.1 })); wa.position.y = 0.004; scene.add(wa); }
   const sora = new T.HemisphereLight(0xbcd6ff, 0x0a1a33, 1.0); scene.add(sora);
   const hi = new T.DirectionalLight(0xfff1dc, 1.1); hi.position.set(3, 8, 6); scene.add(hi);
@@ -423,10 +475,12 @@ export function tsukuruButai(canvas) {
         const o = gakki[na].maru.material; o.opacity += ((yori && na === shiten ? 0.1 : 0) - o.opacity) * Math.min(1, dt * 3); }
       const kurai = yori ? 0.6 : 1.0; sora.intensity += (kurai - sora.intensity) * Math.min(1, dt * 3); hi.intensity += ((yori ? 0.65 : 1.1) - hi.intensity) * Math.min(1, dt * 3);
       { const mi = matoIro(ba), k = 1 - Math.exp(-dt / 2.4); for (const x in iro) iro[x] += (mi[x] - iro[x]) * k;
-        const h = (((iro.h % 360) + 360) % 360) / 360; scene.background.setHSL(h, iro.s, iro.l); scene.fog.color.copy(scene.background);
-        yuka.material.color.setHSL(h, Math.min(1, iro.s * 0.97), iro.l + 0.055); sora.color.setHSL(h, 0.9, 0.87); sora.groundColor.setHSL(h, 0.67, 0.12);
+        const h = (((iro.h % 360) + 360) % 360) / 360; scene.background.setHSL(h, iro.s, iro.l * 0.36); scene.fog.color.copy(scene.background);   // 背景と床は暗くして、色のついた光を立たせる
+        yuka.material.color.setHSL(h, Math.min(1, iro.s * 0.97), iro.l * 0.3 + 0.015); sora.color.setHSL(h, 0.9, 0.87); sora.groundColor.setHSL(h, 0.67, 0.12);
         if (iro.at < 0.5) hikari.copy(SP[0]).lerp(SP[1], iro.at * 2); else hikari.copy(SP[1]).lerp(SP[2], (iro.at - 0.5) * 2);
         for (const na in akari) { akari[na].color.copy(hikari); gakki[na].maru.material.color.setHSL(h, 1, 0.81); } hi.color.copy(hikari).lerp(SP[1], 0.5); }
+      { const ate = (na) => { let k = 0; for (const e of m(na)) { const dd = tick - e.t; if (dd >= 0 && dd < 10) k = Math.max(k, Math.exp(-dd / 3)); } return k; };
+        enshutsu.ugoku({ naru: !!d, tick, jikan, dt, at: iro.at, ba, don: ate("kick"), tan: ate("snare") }); }
       renderer.render(scene, camera);
       return { h: iro.h, s: iro.s, l: iro.l, at: iro.at };
     },
