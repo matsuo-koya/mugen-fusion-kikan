@@ -1,0 +1,6 @@
+{
+  "name": "mugen-fusion-kikan",
+  "private": true,
+  "type": "module",
+  "dependencies": { "three": "^0.187.0" }
+}
