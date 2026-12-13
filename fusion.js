@@ -83,9 +83,10 @@ const osaeru = (c, naka, kazu = 4) => { const ns = SHITSU[c.q].v.map(x => { let 
 const yomuKata = (s) => { const out = []; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (ch === "." || ch === "-") continue; let n = 1; while (i + n < s.length && s[i + n] === "-") n++; out.push({ s: i, n, ch }); } return out; };
 
 // ---- メロディ ----  2 小節の型(32 個)。A = 刻む、B = 間を取る、C = 歌い上げる
+// 型の頭は必ず拍の上から始める。半拍や 16 分休んでから入る型は「遅れて入った」と聞こえた(2026-12-13 持ち主の耳。時刻を測ると演奏は合っていて、型が原因だった)
 const MOT = {
-  A: ["x--x--x-x--x--x-----..x-x-x-x---", "..x-x-x--x--x---x-x-..x--x--x---", "x-x-..x-x--x--x-----x-x-x--x----", "x--x--x---x-x-x-x--x--x---------", ".x-x-x--x-x-..x--x--x-x-x-------", "x---x-x-..x-x--x------x-x-x-x---"],
-  B: ["x-------..x-x-x-x---------------", "..x-x-x-x-------..x-x-x-x-------", "x---x---x---x--x--------........", "x--x--x---------x--x--x---------"],
+  A: ["x--x--x-x--x--x-----..x-x-x-x---", "x-x-x-x--x--x---x-x-..x--x--x---", "x-x-..x-x--x--x-----x-x-x--x----", "x--x--x---x-x-x-x--x--x---------", "x--x-x--x-x-..x--x--x-x-x-------", "x---x-x-..x-x--x------x-x-x-x---"],
+  B: ["x-------..x-x-x-x---------------", "x-x-x-x-x-------x---x-x-x-------", "x---x---x---x--x--------........", "x--x--x---------x--x--x---------"],
   C: ["x-----x-x---x--x--------..x-x-x-", "x---x---x--x--x-------x-x---x---", "x--x--x-----x-x-x--x--x---------", "x-------x---x--x------x-x-x-----", "x-----x-x-x---x---------x---x-x-"],
 };
 const OWARI_KATA = ["x---------------", "x--x------------", "x-x-x-----------", "x-----------...."];
@@ -108,13 +109,13 @@ function utau(bars, r, { shu, lo, hi, naka, moto = null }) {
 // ソロ: 小節ごとに型を選び、音階を上り下りする。熱が上がると 16 分の連なりが増える
 const SOLO_KATA = [
   { s: "xxxxxxxxxxxxxxxx", h: 1 }, { s: "xxxxxxxxxxxxx---", h: 1 }, { s: "x-xxx-xxx-xxx-x-", h: 0.8 }, { s: "xxx-xxx-xxx-x---", h: 0.8 },
-  { s: "x-x-x-x-x-x-x-x-", h: 0.5 }, { s: "..x-x-x-x-x-x---", h: 0.5 }, { s: "x--x--x-x--x--x-", h: 0.5 }, { s: ".xx-.xx-.xx-x---", h: 0.6 },
+  { s: "x-x-x-x-x-x-x-x-", h: 0.5 }, { s: "x-x-x-x-..x-x---", h: 0.5 }, { s: "x--x--x-x--x--x-", h: 0.5 }, { s: "x-xx.xx-.xx-x---", h: 0.6 },
   { s: "x-------x---x-x-", h: 0.2 }, { s: "x---------------", h: 0.1 }, { s: "x-----x-x-------", h: 0.2 }, { s: "............x-x-", h: 0.15 }, { s: "..........xxxxxx", h: 0.7 }, { s: "x--x----..x-x---", h: 0.3 },
 ];
 function solo(bars, r, { nagasa, lo, hi, netsu, p0 }) {
   const out = []; let p = p0 ?? Math.round((lo + hi) / 2), dir = 1, owari = -99;
   for (let b = 0; b < nagasa; b++) {
-    const ne = netsu(b), cell = r.omomi(SOLO_KATA.map(c => [c, Math.max(0.05, 1 - Math.abs(c.h - ne) * 1.6)])), ons = yomuKata(cell.s);
+    const ne = netsu(b), cell = r.omomi(SOLO_KATA.map(c => [c, b === 0 && c.s[0] !== "x" ? 0 : Math.max(0.05, 1 - Math.abs(c.h - ne) * 1.6)])), ons = yomuKata(cell.s);
     const shu = r.omomi([["sc", 3], ["pn", 3], ["t", 1.5], ["seq", ne > 0.5 ? 2 : 0.5]]);
     ons.forEach((o, i) => { const t = b * 48 + o.s * S, d = o.n * S, c = koodo(bars, t + Math.min(d, 6)), tt = hashigo(c, "t"), lad = hashigo(c, shu === "seq" ? "sc" : shu);
       if (t - owari >= 12) p = chikai(p + r.int(-5, 5), tt);

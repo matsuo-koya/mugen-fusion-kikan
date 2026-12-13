@@ -9,7 +9,7 @@ import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa
   OfflineAudioContext.prototype.decodeAudioData = async function (...a) { const b = await moto.apply(this, a);
     for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = d[i]; if (!(x <= 1 && x >= -1)) d[i] = x !== x ? 0 : Math.max(-1, Math.min(1, x)); } }
     return b; }; }
-const WA = 48;                                   // 輪の小節数(パートが多いので、曲の文字数の上限 10 万字に収まるよう 48 にしている)
+const WA = 44;                                   // 輪の小節数(パートが多いので、曲の文字数の上限 10 万字に収まるよう短くしている。48 だと最大 94,765 字まで来た)
 const $ = (q) => document.querySelector(q);
 const q = new URLSearchParams(location.search);
 const seed = +(q.get("seed") || Math.floor(Math.random() * 1e9));
@@ -49,7 +49,8 @@ let modosu = null; const _tsugi = tsugi; tsugi = function () { if (modosu) { con
 
 const tempoNo = (bar) => (J.hyou[Math.min(bar, J.kakareta - 1)] || J.hyou[J.kakareta - 1]).kyoku;
 const GTR_BASE = new URL("audio/gtr/", location.href).href;
-const genkou = (ky) => 'import { note, song, sound, samples } from "walzerjs";\n' + kaku(J.wa, WA, ky.tempo, ky.swing, ky.dai, GTR_BASE, ky);
+const DAKE = q.get("dake") ? q.get("dake").split(",") : null;   // 調べる用: ?dake=lyr,kick でその楽器だけ鳴らす
+const genkou = (ky) => 'import { note, song, sound, samples } from "walzerjs";\n' + kaku(DAKE ? Object.fromEntries(Object.entries(J.wa).filter(([g]) => DAKE.some(x => g.startsWith(x)))) : J.wa, WA, ky.tempo, ky.swing, ky.dai, GTR_BASE, ky);
 
 async function okuru() {                         // 輪を書き直して渡す。walzer は次の小節の頭から新しい輪に替える
   if (okutteru) return; okutteru = true; yogore = false;
