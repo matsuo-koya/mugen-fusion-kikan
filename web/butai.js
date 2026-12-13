@@ -287,12 +287,13 @@ function tsukuruDrums() {
 function tsukuruGen({ OPEN, NUT, haba, iro, bai = 1, pu, frets, yoi, futosa, tsuya = 0.25 }) {
   const g = new T.Group(), ki = zai(iro, { roughness: tsuya }), kuroi = zai(0x140d08, { roughness: 0.4 }), kin = zai(0xc9cdd2, { metalness: 0.8, roughness: 0.3 }), kaede = zai(0xc9a063, { roughness: 0.45 });
   const KOMA = 0.21, L = NUT - KOMA, Z = 0.03, N = OPEN.length, sx = (i) => (i - (N - 1) / 2) * haba, nw = haba * N + 0.006, V = (x, y) => new T.Vector2(x, y);
+  // 細身で左右非対称のダブルカッタウェイ(持ち主の指定)。下のふくらみは小さく丸く、くびれは深く、低音側の角は長く上へ、高音側の角は短くてえぐりが深い。表は縁を大きく落として丸みを出す
   const sh = new T.Shape(); sh.moveTo(0, 0);
-  sh.splineThru([V(0.16, 0.015), V(0.215, 0.12), V(0.185, 0.25), V(0.165, 0.31), V(0.18, 0.37), V(0.165, 0.47)]);                 // 高音側: 下のふくらみ、くびれ、角の先
-  sh.bezierCurveTo(0.13, 0.41, 0.07, 0.38, 0.04, 0.44); sh.lineTo(0.04, 0.5); sh.lineTo(-0.04, 0.5); sh.lineTo(-0.04, 0.44);      // えぐりからネックの付け根へ
-  sh.bezierCurveTo(-0.07, 0.38, -0.13, 0.42, -0.17, 0.51);                                                                        // 低音側もえぐる。角は少し長い
-  sh.splineThru([V(-0.185, 0.38), V(-0.165, 0.31), V(-0.185, 0.25), V(-0.215, 0.12), V(-0.16, 0.015), V(0, 0)]);
-  const dou = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 3 }), ki); dou.scale.set(bai, bai, 1); dou.position.set(0, 0.05 - (bai - 1) * 0.2, -0.049); g.add(dou);
+  sh.splineThru([V(0.1, 0.008), V(0.165, 0.07), V(0.172, 0.15), V(0.142, 0.24), V(0.125, 0.3), V(0.136, 0.37), V(0.128, 0.44)]);            // 高音側: 下のふくらみ、くびれ、短い角
+  sh.bezierCurveTo(0.1, 0.385, 0.06, 0.36, 0.04, 0.43); sh.lineTo(0.04, 0.5); sh.lineTo(-0.04, 0.5); sh.lineTo(-0.04, 0.43);                     // 深いえぐりからネックの付け根へ
+  sh.bezierCurveTo(-0.06, 0.37, -0.11, 0.41, -0.136, 0.51);                                                                                      // 低音側の角は長い
+  sh.splineThru([V(-0.152, 0.38), V(-0.128, 0.3), V(-0.144, 0.24), V(-0.172, 0.15), V(-0.165, 0.07), V(-0.1, 0.008), V(0, 0)]);
+  const dou = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.012, bevelSegments: 5 }), ki); dou.scale.set(bai, bai, 1); dou.position.set(0, 0.05 - (bai - 1) * 0.2, -0.044); g.add(dou);
   const hako = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
   const ne = 0.46, nl = NUT - ne; hako(nw, nl, 0.012, 0, ne + nl / 2, Z - 0.012, kuroi); hako(nw - 0.008, nl, 0.026, 0, ne + nl / 2, Z - 0.03, kaede);
   { const hw = nw / 2, hl = 0.05 + N * 0.03, hs = new T.Shape(); hs.moveTo(-hw, 0); hs.lineTo(hw, 0); hs.lineTo(hw + 0.016, 0.05); hs.lineTo(hw + 0.02, hl); hs.quadraticCurveTo(0, hl + 0.04, -hw - 0.02, hl); hs.lineTo(-hw - 0.016, 0.05); hs.closePath();
@@ -304,7 +305,7 @@ function tsukuruGen({ OPEN, NUT, haba, iro, bai = 1, pu, frets, yoi, futosa, tsu
       const len = Math.hypot(x - sx(i), y), ito = new T.Mesh(new T.CylinderGeometry(futosa * 0.8, futosa * 0.8, len, 4), kin); ito.position.set((x + sx(i)) / 2, y / 2, 0.004); ito.rotation.z = Math.atan2(sx(i) - x, y); head.add(ito); }
     hako(nw + 0.002, 0.008, 0.008, 0, NUT + 0.002, Z - 0.002, zai(IRO.kami)); }
   hako(nw + 0.03, 0.016, 0.02, 0, KOMA, Z - 0.01, kin); for (const y of pu) hako(nw + 0.014, 0.034, 0.012, 0, y, Z - 0.009, kuroi);
-  for (const [x, y] of [[0.13, 0.13], [0.16, 0.19]]) { const tsumami = new T.Mesh(new T.CylinderGeometry(0.013, 0.015, 0.016, 16).rotateX(Math.PI / 2), kuroi); tsumami.position.set(x * bai, y, 0.012); g.add(tsumami); }
+  for (const [x, y] of [[0.095, 0.11], [0.125, 0.165]]) { const tsumami = new T.Mesh(new T.CylinderGeometry(0.013, 0.015, 0.016, 16).rotateX(Math.PI / 2), kuroi); tsumami.position.set(x * bai, y, 0.012); g.add(tsumami); }
   const fy = (n) => NUT - L * (1 - Math.pow(2, -n / 12));
   for (let n = 1; n <= frets; n++) hako(nw, 0.003, 0.004, 0, fy(n), Z - 0.004, zai(0xc8c8c8, { metalness: 0.8 }));
   for (const n of [3, 5, 7, 9, 12, 15, 17]) if (n <= frets) { const o = new T.Mesh(new T.CircleGeometry(0.006, 12), new T.MeshBasicMaterial({ color: IRO.kami })); o.position.set(0, (fy(n) + fy(n - 1)) / 2, Z - 0.0055); g.add(o); }
@@ -323,7 +324,7 @@ function tsukuruGen({ OPEN, NUT, haba, iro, bai = 1, pu, frets, yoi, futosa, tsu
     gen.forEach((s) => { s.me.material.emissiveIntensity = s.k; s.me.scale.x = s.me.scale.z = 1 + s.k * 1.2; });
   } };
 }
-const GTR_O = { OPEN: [40, 45, 50, 55, 59, 64], NUT: 1.06, haba: 0.0095, iro: 0x8f1d1d, pu: [0.27, 0.36, 0.45], frets: 22, yoi: 7, futosa: 0.0016 };        // 赤いソリッドギター
+const GTR_O = { OPEN: [40, 45, 50, 55, 59, 64], NUT: 1.06, haba: 0.0095, iro: 0x8f1d1d, pu: [0.28, 0.41], frets: 22, yoi: 7, futosa: 0.0016 };        // 赤いソリッドギター
 const BASS_O = { OPEN: [28, 33, 38, 43], NUT: 1.32, haba: 0.016, iro: 0xd9c9a0, bai: 1.12, pu: [0.3, 0.42], frets: 20, yoi: 4, futosa: 0.003, tsuya: 0.35 };   // 生成りのエレキベース
 // リリコン: まっすぐな銀の管に、サックスと同じ並びの鍵。上に黒い歌口と感知部、下の端からケーブルが出て、つまみの並んだ音源の箱へつながる。
 // 鳴っている間は押さえている鍵が灯り、音源の箱のランプが光る
