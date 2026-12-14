@@ -23,6 +23,8 @@ const SHITEN = {
   drums: { miru: [-2.7, 0.85, -2.5], oku: [-2.7, 3.7, 1.3] },
 };
 
+// 手元のアップ: 押さえている所から見たカメラの位置(ソロの間に差し込む。2026-12-14 持ち主)
+const APPU = { bass: [0.25, 0.2, 1.45], gtr: [0.2, 0.18, 1.1], org: [0, 0.5, 0.52], sax: [0.15, 0.08, 0.85] };
 // 叩く先の動き: 前に叩いた所から次に叩く所へ先回りし、叩く瞬間に下りる(平面の図と同じ決まり)
 function utsu(mine, tick, basho) {
   let mae = null, tsugi = null;
@@ -316,9 +318,12 @@ function tsukuruGen({ OPEN, NUT, haba, iro, bai = 1, pu, frets, yoi, futosa, tsu
     if (a.length === 1) { let b = null; for (let i = 0; i < N; i++) { const n = a[0] - OPEN[i]; if (n < 0 || n > frets) continue; const d = Math.abs(n - yoi); if (!b || d < b.d) b = { i, n, d }; } return b ? [b] : []; }
     for (const p of a) { while (sen >= 0 && (p - OPEN[sen] < 0 || p - OPEN[sen] > frets)) sen--; if (sen < 0) break; out.push({ i: sen, n: p - OPEN[sen] }); sen--; }
     return out; };
-  return { g, egaku(es, tick, dt) {
+  const teL = new T.Vector3(0, (fy(7) + fy(8)) / 2, Z);   // 手元のアップが見る点(最後に押さえた所)
+  return { g, temoto: (p) => p.y > ne, te(v) { return g.localToWorld(v.copy(teL)); }, egaku(es, tick, dt) {
     let ima = null; for (const e of es) if (e.t <= tick && tick < e.t + Math.max(e.d, 5) && (!ima || e.t > ima.t)) ima = e;
-    const oto = ima ? oku(ima.p) : [], k = ima ? Math.exp(-(tick - ima.t) / 8) : 0;
+    // 音に指使い(f = [[弦, フレット], ...])が付いていればそれを使う。無ければ音の高さから決める
+    const oto = ima ? (ima.f && ima.f.length === ima.p.length ? ima.f.map(([i, n]) => ({ i, n })) : oku(ima.p)) : [], k = ima ? Math.exp(-(tick - ima.t) / 8) : 0;
+    if (oto.length) { const o = oto[0]; teL.set(0, o.n ? (fy(o.n) + fy(o.n - 1)) / 2 : NUT, Z); }
     gen.forEach((s) => { s.k = 0; }); yubi.forEach((o) => { o.visible = false; });
     oto.forEach((o, j) => { gen[o.i].k = 0.3 + k * 1.5; const y = o.n ? (fy(o.n) + fy(o.n - 1)) / 2 : NUT + 0.006; yubi[j].visible = true; yubi[j].position.set(gen[o.i].x, y, Z + 0.008); yubi[j].scale.setScalar(o.n ? 1 : 0.6); });
     gen.forEach((s) => { s.me.material.emissiveIntensity = s.k; s.me.scale.x = s.me.scale.z = 1 + s.k * 1.2; });
@@ -349,7 +354,7 @@ function tsukuruLyricon() {
   for (let i = 0; i < 14; i++) { const t = new T.Mesh(new T.CylinderGeometry(0.012, 0.013, 0.02, 12), zai(0xaab0b8, { roughness: 0.35, metalness: 0.5 })); t.position.set(bx - 0.18 + (i % 7) * 0.06, 0.885, bz - 0.06 + Math.floor(i / 7) * 0.1); g.add(t); }
   const lamp = new T.Mesh(new T.SphereGeometry(0.012, 12, 8), new T.MeshStandardMaterial({ color: 0x401010, emissive: 0xff3b1f, emissiveIntensity: 0.1 })); lamp.position.set(bx + 0.19, 0.88, bz + 0.1); g.add(lamp);
   g.scale.setScalar(1.3); let hikari = 0;
-  return { g, egaku(m, tick, dt) { const e = m("sax").find(x => tick >= x.t && tick < x.t + x.d); hikari += ((e ? 1 : 0) - hikari) * Math.min(1, dt * 14);
+  return { g, temoto: (p) => p.y > 0.4 && Math.abs(p.x) < 0.2, te(v) { return kagi[2].getWorldPosition(v); }, egaku(m, tick, dt) { const e = m("sax").find(x => tick >= x.t && tick < x.t + x.d); hikari += ((e ? 1 : 0) - hikari) * Math.min(1, dt * 14);
     lamp.material.emissiveIntensity = 0.1 + hikari * 1.6; const p = e ? e.p[0] : 0;
     kagi.forEach((o, i) => { const osu = e && (i < 6 ? i <= Math.max(0, Math.min(5, Math.round((86 - p) / 3))) : (p + i) % 3 === 0); o.material.emissiveIntensity += ((osu ? 0.9 : 0) - o.material.emissiveIntensity) * Math.min(1, dt * 18); }); } };
 }
@@ -368,9 +373,16 @@ function tsukuruSynth() {
   const shita = dan(36, 96, 0.86, 0.12, 0, 1.75), ue = dan(48, 96, 1.1, -0.2, 0.24, 1.42);
   const bo = (w, h, d, x, y, z) => { const me = new T.Mesh(new T.BoxGeometry(w, h, d), tetsu); me.position.set(x, y, z); g.add(me); };
   for (const s of [-1, 1]) { bo(0.05, 0.8, 0.05, s * 0.72, 0.4, -0.02); bo(0.06, 0.04, 0.8, s * 0.72, 0.02, 0); bo(0.04, 0.3, 0.04, s * 0.6, 0.93, -0.26); } bo(1.44, 0.04, 0.04, 0, 0.3, -0.02);
-  const osu = (keys, es, tick, dt) => { const on = new Map(); for (const e of es) if (tick >= e.t && tick < e.t + Math.max(e.d, 3)) for (const p of e.p) on.set(p, e.p.length > 1 ? IRO.ao : IRO.shu);
-    for (const [p, k] of keys) { const c = on.get(p), mt = k.me.material; if (c) mt.emissive.setHex(c); mt.emissiveIntensity += ((c ? 0.95 : 0) - mt.emissiveIntensity) * Math.min(1, dt * 25); k.me.position.y = k.y - (c ? 0.008 : 0); } };
-  return { g, egaku(m, tick, dt) { osu(ue, m("syn"), tick, dt); osu(shita, [...m("ep"), ...m("pad"), ...m("brs")], tick, dt); } };
+  let teKey = ue.get(72).me;
+  // 押した鍵は、鍵そのものの色も変える(白鍵は明るい照明の下で光らせるだけでは色が変わって見えなかった、2026-12-14 持ち主)。
+  // 点くのは一瞬で、消えるのはゆっくり。短い音でも 4 tick は点け、同じ鍵の打ち直しは頭で強く光らせて分かるようにする
+  const osu = (keys, es, tick, dt) => { const on = new Map(); for (const e of es) if (tick >= e.t && tick < e.t + Math.max(e.d, 4)) for (const p of e.p) { const m = on.get(p); if (!m || e.t > m.t) on.set(p, { c: e.p.length > 1 ? IRO.ao : IRO.shu, t: e.t }); }
+    if (keys === ue) for (const p of on.keys()) if (keys.has(p)) teKey = keys.get(p).me;
+    for (const [p, k] of keys) { const o = on.get(p), mt = k.me.material; k.moto ??= mt.color.getHex();
+      if (o) { mt.emissive.setHex(o.c); mt.color.setHex(o.c); mt.emissiveIntensity = 0.75 + 0.9 * Math.exp(-(tick - o.t) / 2.5); k.hi = 1; }
+      else { k.hi = Math.max(0, (k.hi || 0) - dt * 14); mt.emissiveIntensity = 0.75 * k.hi; if (k.hi < 0.5) mt.color.setHex(k.moto); }
+      k.me.position.y = k.y - (o ? 0.008 : 0); } };
+  return { g, temoto: (p) => p.y > 0.8, te(v) { return teKey.getWorldPosition(v); }, egaku(m, tick, dt) { osu(ue, m("syn"), tick, dt); osu(shita, [...m("ep"), ...m("pad"), ...m("brs")], tick, dt); } };
 }
 
 // ---- バブルの頃の音楽番組の照明 ----
@@ -453,11 +465,16 @@ export function tsukuruButai(canvas) {
     if (ba.shu === "tema") return { h: moto, s: 0.72, l: 0.19, at: 0.3 };
     if (ba.shu === "ato") return { h: moto + 18, s: 0.66, l: 0.2, at: 0.45 };
     return { h: moto + t * (shizuka ? 62 : 118) + (ba.dare === "drums" ? 24 : 0), s: (0.7 - t * 0.08) * (shizuka ? 0.8 : 1), l: 0.185 + t * 0.03, at: 0.25 + t * 0.75 }; };
+  const sen = new T.Raycaster(), ten = new T.Vector2(), basho = new T.Vector3();
   return {
     canvas,
+    // 画面の点(-1〜1)にある楽器。{ na: 楽器の名前, temoto: 指板や鍵盤に当たったか }。何も無ければ null
+    ataru(x, y) { ten.set(x, y); sen.setFromCamera(ten, camera); let yoi = null;
+      for (const [na, o] of Object.entries(gakki)) { if (!o.g.visible || na === "leslie") continue; const h = sen.intersectObject(o.g, true)[0]; if (h && (!yoi || h.distance < yoi.d)) yoi = { na, d: h.distance, p: h.point, o }; }
+      if (!yoi) return null; yoi.o.g.worldToLocal(basho.copy(yoi.p)); return { na: yoi.na, kanou: !!APPU[yoi.na], temoto: !!(APPU[yoi.na] && yoi.o.temoto && yoi.o.temoto(basho)) }; },
     ookisa(w, h) { if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); },
     // d: いまの位置(無ければ待機)。mado(名前): いまの小節の頭を 0 とした音の並び。shiten: 見せる楽器。yoko: 寄りの角度を少し振る(-1〜1)
-    egaku({ d, mado, shiten = "zen", yoko = 0, hensei = "quartet", ba = null }) {   // ba = 曲のいまの場面 {shu, dare, netsu, key, tan, fuu}
+    egaku({ d, mado, shiten = "zen", yoko = 0, hensei = "quartet", ba = null, appu = false }) {   // appu = 手元のアップ(弾いている指板、鍵盤の所へ寄る)   // ba = 曲のいまの場面 {shu, dare, netsu, key, tan, fuu}
       const deru = DERU[hensei] || DERU.quartet; for (const na in gakki) gakki[na].g.visible = akari[na].visible = deru.includes(na);
       if (shiten !== "zen" && !deru.includes(shiten)) shiten = "zen";
       const toki = performance.now(), dt = Math.min(0.1, (toki - maeToki) / 1000); maeToki = toki; jikan += dt;
@@ -466,8 +483,10 @@ export function tsukuruButai(canvas) {
       for (const na of deru) (EGAKU[na] || ((o, mm, t, d2) => o.egaku(mm, t, d2)))(gakki[na], m, tick, dt);
       const yori = shiten !== "zen", s = yori ? SHITEN[shiten] || SHITEN.zen : hensei === "trio" ? SHITEN.zenTrio : hensei === "organ" || hensei.startsWith("fusion") ? SHITEN.zenOrgan : SHITEN.zen;
       mato.miru.set(...s.miru); mato.oku.set(...s.oku);
-      mato.oku.x += yori ? yoko * 1.1 + Math.sin(jikan * 0.23) * 0.18 : Math.sin(jikan * 0.11) * 0.9;
-      mato.oku.y += Math.sin(jikan * 0.17) * (yori ? 0.06 : 0.15);
+      const temoto = yori && appu && APPU[shiten] && gakki[shiten].te;
+      if (temoto) { gakki[shiten].te(mato.miru); const [x, y, z] = APPU[shiten]; mato.oku.copy(mato.miru); mato.oku.x += x + yoko * 0.15 + Math.sin(jikan * 0.23) * 0.04; mato.oku.y += y; mato.oku.z += z; }
+      else { mato.oku.x += yori ? yoko * 1.1 + Math.sin(jikan * 0.23) * 0.18 : Math.sin(jikan * 0.11) * 0.9;
+        mato.oku.y += Math.sin(jikan * 0.17) * (yori ? 0.06 : 0.15); }
       if (W / H < 1.6) mato.oku.sub(mato.miru).multiplyScalar(1 + (1.6 - W / H) * 0.7).add(mato.miru);   // 縦長の画面では引く
       const a = 1 - Math.exp(-dt / 0.42); ima.miru.lerp(mato.miru, a); ima.oku.lerp(mato.oku, a);
       camera.position.copy(ima.oku); camera.lookAt(ima.miru);

@@ -83,10 +83,10 @@ const osaeru = (c, naka, kazu = 4) => { const ns = SHITSU[c.q].v.map(x => { let 
 const yomuKata = (s) => { const out = []; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (ch === "." || ch === "-") continue; let n = 1; while (i + n < s.length && s[i + n] === "-") n++; out.push({ s: i, n, ch }); } return out; };
 
 // ---- メロディ ----  2 小節の型(32 個)。A = 刻む、B = 間を取る、C = 歌い上げる
-// 型の頭は必ず拍の上から始める。半拍や 16 分休んでから入る型は「遅れて入った」と聞こえた(2026-12-13 持ち主の耳。時刻を測ると演奏は合っていて、型が原因だった)
+// 型には、半拍や 16 分休んでから入るものも混ぜる。一度「遅れて入った」と聞こえて拍の上だけにしたが、遅れは別の要因だと分かったので戻した(2026-12-14 持ち主)
 const MOT = {
-  A: ["x--x--x-x--x--x-----..x-x-x-x---", "x-x-x-x--x--x---x-x-..x--x--x---", "x-x-..x-x--x--x-----x-x-x--x----", "x--x--x---x-x-x-x--x--x---------", "x--x-x--x-x-..x--x--x-x-x-------", "x---x-x-..x-x--x------x-x-x-x---"],
-  B: ["x-------..x-x-x-x---------------", "x-x-x-x-x-------x---x-x-x-------", "x---x---x---x--x--------........", "x--x--x---------x--x--x---------"],
+  A: ["x--x--x-x--x--x-----..x-x-x-x---", "..x-x-x--x--x---x-x-..x--x--x---", "x-x-..x-x--x--x-----x-x-x--x----", "x--x--x---x-x-x-x--x--x---------", ".x-x-x--x-x-..x--x--x-x-x-------", "x---x-x-..x-x--x------x-x-x-x---"],
+  B: ["x-------..x-x-x-x---------------", "..x-x-x-x-------..x-x-x-x-------", "x---x---x---x--x--------........", "x--x--x---------x--x--x---------"],
   C: ["x-----x-x---x--x--------..x-x-x-", "x---x---x--x--x-------x-x---x---", "x--x--x-----x-x-x--x--x---------", "x-------x---x--x------x-x-x-----", "x-----x-x-x---x---------x---x-x-"],
 };
 const OWARI_KATA = ["x---------------", "x--x------------", "x-x-x-----------", "x-----------...."];
@@ -109,7 +109,7 @@ function utau(bars, r, { shu, lo, hi, naka, moto = null }) {
 // ソロ: 小節ごとに型を選び、音階を上り下りする。熱が上がると 16 分の連なりが増える
 const SOLO_KATA = [
   { s: "xxxxxxxxxxxxxxxx", h: 1 }, { s: "xxxxxxxxxxxxx---", h: 1 }, { s: "x-xxx-xxx-xxx-x-", h: 0.8 }, { s: "xxx-xxx-xxx-x---", h: 0.8 },
-  { s: "x-x-x-x-x-x-x-x-", h: 0.5 }, { s: "x-x-x-x-..x-x---", h: 0.5 }, { s: "x--x--x-x--x--x-", h: 0.5 }, { s: "x-xx.xx-.xx-x---", h: 0.6 },
+  { s: "x-x-x-x-x-x-x-x-", h: 0.5 }, { s: "..x-x-x-x-x-x---", h: 0.5 }, { s: "x--x--x-x--x--x-", h: 0.5 }, { s: ".xx-.xx-.xx-x---", h: 0.6 },
   { s: "x-------x---x-x-", h: 0.2 }, { s: "x---------------", h: 0.1 }, { s: "x-----x-x-------", h: 0.2 }, { s: "............x-x-", h: 0.15 }, { s: "..........xxxxxx", h: 0.7 }, { s: "x--x----..x-x---", h: 0.3 },
 ];
 // 吹く楽器の息継ぎ(2026-12-13 持ち主「リリコンには息継ぎの休符が必要」)。メロディの音は消さず、2 小節を超えて鳴りつづける前に、近くのいちばん長い音を早めに切って休符を作る。場面の終わりにも一息。乱数は使わない
@@ -162,18 +162,28 @@ function nijuu(oto, bars, r, { nagasa, lo, hi }) {
   if (out.length && out[out.length - 1].d >= 6) out[out.length - 1].d -= 3;   // 重音の後ろでも一息おく
   return [...mae, ...out, ...ato];
 }
+// 三連符で緩急をつける(2026-12-14 持ち主)。1 小節のうち 1 か所を、1 拍の三連(4 tick × 3)、2 拍の三連(8 tick × 3)、熱いときは 1 拍の六連(2 tick × 6)に置き換える。
+// 置き換えるのは音が鳴っている拍だけ(休符は埋めない)
+function sanren(ons, r, ne) {
+  if (!r.chance(0.3)) return ons;
+  const shu = ne > 0.7 && r.chance(0.3) ? "roku" : r.chance(0.25) ? "ni" : "san", haba = shu === "ni" ? 24 : 12, a = shu === "ni" ? r.pick([0, 24]) : r.pick([0, 12, 24, 36]) , b = a + haba;
+  if (!ons.some(o => o.tk >= a && o.tk < b)) return ons;
+  const d = shu === "roku" ? 2 : shu === "ni" ? 8 : 4, out = ons.filter(o => o.tk < a || o.tk >= b).map(o => o.tk < a && o.tk + o.d > a ? { ...o, d: a - o.tk } : o);
+  for (let t = a; t < b; t += d) out.push({ tk: t, d, san: true });
+  return out.sort((x, y) => x.tk - y.tk);
+}
 function solo(bars, r, { nagasa, lo, hi, netsu, p0 }) {
   const out = []; let p = p0 ?? Math.round((lo + hi) / 2), dir = 1, owari = -99;
   for (let b = 0; b < nagasa; b++) {
-    const ne = netsu(b), cell = r.omomi(SOLO_KATA.map(c => [c, b === 0 && c.s[0] !== "x" ? 0 : Math.max(0.05, 1 - Math.abs(c.h - ne) * 1.6)])), ons = yomuKata(cell.s);
+    const ne = netsu(b), cell = r.omomi(SOLO_KATA.map(c => [c, Math.max(0.05, 1 - Math.abs(c.h - ne) * 1.6)])), ons = sanren(yomuKata(cell.s).map(o => ({ tk: o.s * S, d: o.n * S })), r, ne);
     const shu = r.omomi([["sc", 3], ["pn", 3], ["t", 1.5], ["seq", ne > 0.5 ? 2 : 0.5]]);
-    ons.forEach((o, i) => { const t = b * 48 + o.s * S, d = o.n * S, c = koodo(bars, t + Math.min(d, 6)), tt = hashigo(c, "t"), lad = hashigo(c, shu === "seq" ? "sc" : shu);
+    ons.forEach((o, i) => { const t = b * 48 + o.tk, d = o.d, c = koodo(bars, t + Math.min(d, 6)), tt = hashigo(c, "t"), lad = hashigo(c, shu === "seq" ? "sc" : shu);
       if (t - owari >= 12) p = chikai(p + r.int(-5, 5), tt);
       else p = susumu(p, lad, shu === "seq" ? (i % 4 === 0 ? -2 * dir : dir) : (r.chance(0.82) ? dir : -dir) * (shu === "t" || r.chance(0.85) ? 1 : 2));
       if (p >= hi) { dir = -1; p = susumu(p, lad, -2); } if (p <= lo) { dir = 1; p = susumu(p, lad, 2); }
-      if (o.n >= 4) p = chikai(p, tt);
+      if (d >= 12) p = chikai(p, tt);
       if (r.chance(0.1)) dir = -dir;
-      out.push({ t, d, p: [p], v: (o.s % 4 === 0 ? 0.82 : 0.66) + ne * 0.12 }); owari = t + d; });
+      out.push({ t, d, p: [p], v: (o.tk % 12 === 0 ? 0.82 : 0.66) + ne * 0.12 }); owari = t + d; });
   }
   return out;
 }
@@ -207,6 +217,45 @@ function shimeru(oto, kagiri, hoshii = 15) {
       kesu.add(m); e.d += e.t - m.t; e.t = m.t; } }
   return oto.filter(e => !kesu.has(e));
 }
+// ギターソロの句が小節の頭から始まるとき、前の小節から食って入る(2026-12-14 持ち主「小節頭でタンタタタンが続くのはカッコ悪い」)。
+// 頭の音を 16 分か 8 分だけ前へ出し、小節をまたいで伸ばす(またいだ先は弾き直さない続きの音)。返す kui は食った位置で、ドラムとベースをそこへ合わせるのに使う
+function kuu(oto, r, nagasa) {
+  oto.sort((a, b) => a.t - b.t); const kui = [], out = [];
+  for (const e of oto) { const m = out[out.length - 1], ma = m ? e.t - (m.t + m.d) : 99;
+    if (e.t >= 48 && e.t < nagasa * 48 && e.t % 48 === 0 && ma >= 3 && !e.pick && !e.bs && r.chance(0.7)) {
+      const k = ma >= 6 && r.chance(0.35) ? 6 : 3;
+      out.push({ ...e, t: e.t - k, d: k, kui: true, miseD: k + e.d }, { ...e, tsuzuki: true }); kui.push({ t: e.t - k, k }); }
+    else out.push(e); }
+  return { oto: out, kui };
+}
+// ギターの指使い(2026-12-14 持ち主「指が届く範囲での移動を心がける。自然な人間的な動きになる」)。
+// 人差し指の位置(ichi)から 4 フレット先までを手の届く範囲とし、届く弦があればそこで弾く。届かないときだけ、いちばん少ない移動で手を動かす。
+// 旋律は高い側の 4 本を優先。音ごとに f = [[弦(0 = 6 弦), フレット], ...] を付け、舞台の指板がそれを使う。jou.ichi は場面をまたいで引き継ぐ
+const GEN = [40, 45, 50, 55, 59, 64], FRET = 22;
+function yubizukai(es, jou) {
+  es.sort((a, b) => a.t - b.t); let ichi = jou.ichi ?? 7, mae = null, owari = -99;
+  const todoku = (n, i0) => Math.max(n - 4, Math.min(n, i0));   // n フレットを押さえるための、いちばん近い手の位置
+  for (const e of es) { if (typeof e.p === "string") continue;
+    if (e.tsuzuki && mae && mae.f && mae.p.join() === e.p.join()) { e.f = mae.f; owari = e.t + e.d; mae = e; continue; }
+    const yasumi = e.t - owari >= 12; let yoi = null;
+    if (e.p.length === 1) { for (let i = 0; i < 6; i++) { const n = e.p[0] - GEN[i]; if (n < 0 || n > FRET) continue;
+        const saki = n === 0 ? ichi : todoku(n, ichi), c = Math.abs(saki - ichi) * (yasumi ? 0.6 : 2) + (i < 2 ? 5 : i === 2 ? 1.5 : 0) + (n > 15 && i < 3 ? 5 : 0) + (mae?.f ? Math.abs(i - mae.f[0][0]) * 0.3 : 0) + (n === 0 ? (ichi <= 4 ? 2 : 60) : 0);
+        if (!yoi || c < yoi.c) yoi = { c, saki, f: [[i, n]] }; } }
+    else { const [hi, lo] = [Math.max(...e.p), Math.min(...e.p)];   // 重音は隣り合う 2 本で
+      for (let i = 0; i < 5; i++) { const n0 = lo - GEN[i], n1 = hi - GEN[i + 1]; if (n0 < 1 || n0 > FRET || n1 < 1 || n1 > FRET || Math.abs(n0 - n1) > 3) continue;
+        const saki = Math.max(Math.max(n0, n1) - 4, Math.min(Math.min(n0, n1), ichi)), c = Math.abs(saki - ichi) * (yasumi ? 0.6 : 2) + (i < 1 ? 5 : i === 1 ? 2 : 0) + (Math.max(n0, n1) > 15 && i < 2 ? 5 : 0);
+        if (!yoi || c < yoi.c) yoi = { c, saki, f: [[i, n0], [i + 1, n1]] }; } }
+    if (yoi) { e.f = yoi.f; ichi = yoi.saki; } owari = e.t + e.d; mae = e; }
+  jou.ichi = ichi;
+}
+// 食った所へドラムとベースを合わせる: ベースは次の小節の頭の音を前へ出して伸ばし、バスドラムは頭の代わりに食った位置で踏む
+function kuiAwaseru(tr, kui) {
+  for (const { t, k } of kui) { const T = t + k, atama = tr.bass.find(e => e.t === T); if (!atama) continue;
+    tr.bass = tr.bass.filter(e => e === atama || e.t < t || e.t >= T); for (const e of tr.bass) if (e !== atama && e.t < t && e.t + e.d > t) e.d = t - e.t;
+    atama.t = t; atama.d += k; atama.v = Math.max(atama.v, 0.9);
+    tr.kick = tr.kick.filter(e => e.t < t || e.t > T); tr.kick.push({ t, d: S, p: "kick", v: 0.9 });
+    tr.crash = tr.crash.map(e => e.t === T ? { ...e, t } : e); }
+}
 function kazaru(oto, dare, r, tick = 0.04, soloDa = false) {
   let mae = null; const tsuika = []; oto.sort((a, b) => a.t - b.t); kyoujaku(oto, r);
   for (let ei = 0; ei < oto.length; ei++) { const e = oto[ei], tsugi = oto[ei + 1], tsunagi = mae && e.t - (mae.t + mae.d) <= 1, nagai = e.d >= 9;
@@ -214,20 +263,28 @@ function kazaru(oto, dare, r, tick = 0.04, soloDa = false) {
     if (dare === "gtr") { const sa = tsunagi ? mae.p[0] - e.p[0] : 0; let choking = false; e.rl = 0.12; e.sl = 0; e.sd = 0.012; e.at = 0.006; e.vb = 0; e.le = 0.9;
       const juuon = e.p.length > 1, atama = !mae || e.t - (mae.t + mae.d) >= 3;
       // ソロの句の入りは、数フレット下から滑り上がる(2026-12-13 持ち主「ギターっぽさが出る」)。着く時刻が拍に合うよう、滑る分だけ早く弾き始める
-      if (soloDa && atama && e.d >= 3 && r.chance(0.75)) { e.sl = -r.pick([3, 4, 5]); if (mod(e.t, 48) !== 0) { e.sd = 0.07; e.n = -0.06; } else { e.sl = -3; e.sd = 0.035; } }
+      if (e.tsuzuki) { e.at = 0.002; e.le = 0; e.v = mae ? mae.v : e.v; }   // 食って入った音の続き: 弾き直さない
+      else if (soloDa && atama && e.d >= 3 && r.chance(0.75)) { e.sl = -r.pick([3, 4, 5]); if (mod(e.t, 48) !== 0) { e.sd = 0.07; e.n = -0.06; } else { e.sl = -3; e.sd = 0.035; } }
       // 句の頭だけピッキングし、途中は左手の運指(ハンマリング、プリング、スライド)でつなぐ(2026-12-13 持ち主)。同じ音の弾き直しと、7 フレットを超える跳躍は左手では届かないので弾く
       else if (nagai && !owari && r.chance(0.3)) { choking = true; e.sl = r.chance(0.6) ? -2 : -1; e.sd = 0.06 + r() * 0.06; }
       else if (!juuon && !e.pick && sa !== 0 && Math.abs(sa) <= 7) { e.at = 0.002; e.le = 0; e.sl = sa; e.v *= 0.75; e.hidari = true; }
       else if (nagai && r.chance(0.5)) { choking = true; e.sl = r.chance(0.6) ? -2 : -1; e.sd = 0.06 + r() * 0.06; }
       else if (!tsunagi && e.d > 3 && r.chance(0.3)) { e.sl = r.chance(0.5) ? -2 : -3; if (mod(e.t, 48) !== 0) { e.sd = 0.05; e.n = -0.045; } else e.sd = 0.03; }
+      if (e.kui) e.rl = 0.004;
       e.pg = Math.round((0.3 + 0.7 * e.v) * (juuon ? 0.72 : 1) * 100) / 100;   // 重音は 2 本ぶん鳴るので、そのぶん下げる
       let okure = Math.max(owari ? 6 : 9, Math.round(e.d * 0.4)); const nokori = 48 - (((e.t % 48) + 48) % 48); if (okure > nokori) okure = nokori;
       // 句の最後のロングトーンは、1 拍あればビブラートを掛ける(2026-12-13 持ち主)。句の途中は 1 拍半から
       if (e.d >= (owari ? 12 : 18) && !juuon && okure >= 6 && e.d - okure >= 6 && e.p[0] >= 67) {   // 低い音域(G4 より下)ではビブラートを掛けない(2026-12-13 持ち主) // トレモロアームを使わないギターのビブラートは、弦を押し上げるので音程は上にしか振れない(2026-12-13 持ち主)。揺れの中心を揺れ幅ぶん上げて、元の音程から上だけを往復させる(pa)
-        tsuika.push({ ...e, t: e.t + okure, d: e.d - okure, sl: 0, sd: 0.09, pa: 1, n: 0, at: 0.002, le: 0, vb: (choking ? 0.4 : 0.3) + r() * 0.15, tsuzuki: true }); e.miseD = e.d; e.d = okure; e.rl = 0.004; } }
+        tsuika.push({ ...e, t: e.t + okure, d: e.d - okure, sl: 0, sd: 0.09, pa: 1, n: 0, at: 0.002, le: 0, vb: (choking ? 0.4 : 0.3) + r() * 0.15, vr: soloDa ? 6.8 : 0, tsuzuki: true, kui: false }); e.miseD = e.d; e.d = okure; e.rl = 0.004; } }
     else { e.at = tsunagi ? (dare === "syn" ? 0.004 : 0.012) : (dare === "syn" ? 0.008 : 0.035); e.rl = 0.08; e.sd = 0.05;
       // リリコンは吹く楽器で、音程は鍵で決まる。音から音へは滑らせない(滑らせるとシンセのソロと区別がつかない、2026-12-13 持ち主の耳)。句の頭だけ、ときどき唇で浅くしゃくる。滑ってつなぐのはシンセだけ
-      e.sl = dare === "lyr" ? (!tsunagi && e.d >= 6 && r.chance(0.25) ? -0.5 : 0) : tsunagi ? Math.max(-5, Math.min(5, mae.p[0] - e.p[0])) : r.chance(0.3) ? -1 : 0; if (dare === "lyr") e.sd = 0.04; e.vb = nagai ? 0.15 + r() * 0.1 : 0; e.le = Math.round((0.1 + 1.5 * Math.min(1, e.v)) * 10) / 10; if (dare === "lyr" && e.d >= 12 && !tsunagi) e.at = 0.06; }
+      e.sl = dare === "lyr" ? 0 : tsunagi ? Math.max(-5, Math.min(5, mae.p[0] - e.p[0])) : r.chance(0.3) ? -1 : 0; if (dare === "lyr") e.sd = 0.04; e.vb = nagai ? 0.15 + r() * 0.1 : 0; e.le = Math.round((0.1 + 1.5 * Math.min(1, e.v)) * 10) / 10; if (dare === "lyr" && e.d >= 12 && !tsunagi) e.at = 0.06;
+      // リリコンのしゃくり上げ(2026-12-14 持ち主「管楽器っぽさが出る」)。句の頭と、句の中の長い音を、半音か全音下から息と一緒に持ち上げる。音から音へ滑ってつなぐのとは別(それはシンセだけ)
+      if (dare === "lyr") { const atama = !tsunagi && e.d >= 4, naka = tsunagi && nagai;
+        if ((atama && r.chance(0.6)) || (naka && r.chance(0.35))) { e.sl = atama && e.d >= 6 && r.chance(0.35) ? -2 : -1; e.sd = Math.min(0.12, 0.05 + e.d * 0.004) * (e.sl === -2 ? 1.25 : 1); e.at = Math.max(e.at, 0.04); e.shakuri = true; }
+        // 休符のあと拍の裏から入る音は、舌で突いてはっきり出す(しゃくらない、立ち上がりも速く)。柔らかく出すと、音の出る時刻は合っていても遅れて聞こえ、そのあとのリズムまで悪く聞こえた(2026-12-14 持ち主の耳。測ると時刻のずれは平均 5 ms 以内で、違うのは立ち上がりだけだった)
+        if (!tsunagi && mod(e.t, 12) !== 0) { e.at = 0.012; e.sl = 0; e.shakuri = false; e.v = Math.min(1, e.v + 0.08); }
+        else if (!tsunagi && e.at >= 0.03) e.n = (e.n || 0) - e.at * 0.5; } }   // 拍の上から柔らかく出す音は、立ち上がりの半分だけ早く吹き始める
     mae = e; }
   return [...oto, ...tsuika].sort((a, b) => a.t - b.t);
 }
@@ -353,7 +410,7 @@ function rizumutai(tr, bars, tsugi, r, kyoku, { bu, netsu, cut = true, kimeAt = 
 // ---- 場面ごとの演奏。返すのは楽器ごとの音の並び(位置は場面の頭から) ----
 export function ensou(kyoku, yaku, r, jou) {
   const tr = GAKKI_KARA(), bars = kyoku.bu[yaku.bu], n = bars.length, L = kyoku.lead, tick = 60 / kyoku.tempo / 12;
-  const tsugi = bars[0][0], hani = (d) => d === "gtr" ? [59, 88] : d === "syn" ? [60, 91] : [62, 89];
+  const tsugi = bars[0][0], hani = (d) => d === "gtr" ? [59, 86] : d === "syn" ? [60, 91] : [62, 89];
   jou.ep ??= { saki: false };
   const lead = (dare, oto, soloDa = false) => tr[dare].push(...kazaru(oto.map(e => ({ ...e })), dare, r, tick, soloDa));
   if (yaku.shu === "intro") {                    // イントロ: 半分の確率で頭 2 小節をキメにする。主役は最後に駆け上がって入る
@@ -373,19 +430,34 @@ export function ensou(kyoku, yaku, r, jou) {
     let oto = solo(bars, r, { nagasa: kimeAt >= 0 ? n - 1 : n, lo, hi, netsu: ne, p0: jou.soloP });
     if (yaku.dare === "lyr") oto = ikitsugi(maIreru(oto, r), kimeAt >= 0 ? n - 1 : n);
     if (yaku.dare === "gtr") oto = shimeru(nijuu(bunsan(maIreru(oto, r), bars, r, { nagasa: kimeAt >= 0 ? n - 1 : n, lo, hi }), bars, r, { nagasa: kimeAt >= 0 ? n - 1 : n, lo, hi }), (kimeAt >= 0 ? n - 1 : n) * 48);
+    if (yaku.dare === "gtr") { const k = kuu(oto, r, kimeAt >= 0 ? n - 1 : n); oto = k.oto; kuiAwaseru(tr, k.kui); }
     if (oto.length) jou.soloP = oto[oto.length - 1].p[0]; if (yaku.kime) jou.soloP = undefined;
     lead(yaku.dare, oto, true);
   } else {                                        // エンディング: 2 小節走り、3 小節目でキメ、4 小節目の頭で全員が伸ばす
+    // 終わり方は曲ごとに 4 通り(2026-12-14 持ち主「いつも同じなので、いくつかバリエーションを」)。調とテンポから決める(乱数の並びを変えないため)
+    //   0 = キメのあと全員で伸ばしてロール / 1 = キメのあと頭で短く切って黙る / 2 = キメの代わりに全員ユニゾンで駆け上がって伸ばす / 3 = キメのあと最後の和音を三発
+    const kata = kyoku.owariKata ?? mod(kyoku.key * 3 + Math.round(kyoku.tempo / 2), 4);
     rizumutai(tr, bars.slice(0, 2), bars[2][0], r, kyoku, { bu: "C", netsu: 0.85, pad: true, jou: jou.ep });
-    const [lo, hi] = hani(L), c0 = bars[0][0];
+    const [lo, hi] = hani(L), c0 = bars[0][0], hoka = L === "gtr" ? "syn" : "gtr";
     lead(L, [{ t: 0, d: 42, p: [chikai(L === "gtr" ? 76 : 79, hashigo(c0, "t"))], v: 0.85 }, ...solo(bars, r, { nagasa: 2, lo, hi, netsu: () => 0.95 }).filter(e => e.t >= 48)]);
-    kimeBar(tr, kyoku.kime[1], bars[2], 96, r, L);
-    const c = bars[3][0], t = 144, ue = osaeru(c, 72, 4);
-    tr.bass.push({ t, d: 46, p: [hikui(c.root)], v: 0.95, rl: 0.6 }); tr.ep.push({ t, d: 46, p: osaeru(c, 60), v: 0.75, rl: 0.8 }); tr.pad.push({ t, d: 48, p: osaeru(c, 66, 3), v: 0.55, rl: 1.2 }); tr.brs.push({ t, d: 40, p: ue, v: 0.75 });
-    tr[L].push(...kazaru([{ t, d: 46, p: [ue[ue.length - 1] + 12 > 88 ? ue[ue.length - 1] : ue[ue.length - 1] + 12], v: 0.9 }], L, r, tick).map((e, i, a) => i === a.length - 1 ? { ...e, rl: 0.8, vb: L === "gtr" ? 0.45 : 0.25 } : e));
-    tr.kick.push({ t, d: S, p: "kick", v: 0.95 }); tr.crash.push({ t, d: 48, p: "cr", v: 0.9 });
-    for (let s = 0; s < 16; s++) tr.snare.push({ t: 144 + 24 + s * 1.5, d: 1.5, p: "snare", v: 0.25 + s * 0.03 });   // 最後の小節の後ろは小さなロール
+    const c = bars[3][0], t = 144, ue = osaeru(c, 72, 4), teppen = ue[ue.length - 1] + 12 > 86 ? ue[ue.length - 1] : ue[ue.length - 1] + 12;
+    if (kata === 2) {                             // 全員ユニゾンの駆け上がり: 2 つ上がって 1 つ戻る 16 分で 1 小節。ベースは 2 オクターブ下、エレピは 1 オクターブ下
+      let p = chikai(L === "gtr" ? 62 : 65, hashigo(bars[2][0], "sc")); const oto = [];
+      for (let k = 0; k < 16; k++) { const tt = 96 + k * S, lad = hashigo(koodo(bars, tt), "sc"); p = k === 0 ? p : susumu(p, lad, k % 2 ? 2 : -1); oto.push({ t: tt, d: S, p: [p], v: 0.7 + k * 0.018, pick: true }); }
+      lead(L, oto); lead(hoka, oto);
+      for (const e of oto) { tr.bass.push({ t: e.t, d: S, p: [e.p[0] - 36 < 28 ? e.p[0] - 24 : e.p[0] - 36], v: 0.85 }); tr.ep.push({ t: e.t, d: S, p: [e.p[0] - 12], v: 0.6, rl: 0.05 }); }
+      for (let k = 0; k < 16; k++) { if (k % 4 === 0) tr.kick.push({ t: 96 + k * S, d: S, p: "kick", v: 0.85 }); if (k >= 8 || k % 4 === 2) tr.snare.push({ t: 96 + k * S, d: S, p: "snare", v: 0.4 + k * 0.035 }); }
+      tr.crash.push({ t: 96, d: 24, p: "cr", v: 0.8 });
+    } else kimeBar(tr, kyoku.kime[1], bars[2], 96, r, L);
+    if (kata === 3) kimeBar(tr, "x.....x.....x---", bars[3], t, r, L);   // 三発。このあと曲の終わりの和音が伸びる
+    else { const mijikai = kata === 1, d = mijikai ? 5 : 46;         // 伸ばす、または頭で短く切る
+      tr.bass.push({ t, d, p: [hikui(c.root)], v: 0.95, rl: mijikai ? 0.08 : 0.6 }); tr.ep.push({ t, d, p: osaeru(c, 60), v: 0.75, rl: mijikai ? 0.08 : 0.8 }); tr.brs.push({ t, d: mijikai ? 5 : 40, p: ue, v: mijikai ? 0.85 : 0.75 });
+      if (!mijikai) tr.pad.push({ t, d: 48, p: osaeru(c, 66, 3), v: 0.55, rl: 1.2 });
+      tr[L].push(...kazaru([{ t, d, p: [teppen], v: 0.9 }], L, r, tick).map((e, i, a) => mijikai ? { ...e, rl: 0.06 } : i === a.length - 1 ? { ...e, rl: 0.8, vb: L === "gtr" ? 0.45 : 0.25 } : e));
+      tr.kick.push({ t, d: S, p: "kick", v: 0.95 }); tr.crash.push({ t, d: mijikai ? 12 : 48, p: "cr", v: 0.9 }); if (mijikai) tr.snare.push({ t, d: S, p: "snare", v: 0.9 });
+      if (kata === 0) for (let k = 0; k < 16; k++) tr.snare.push({ t: 144 + 24 + k * 1.5, d: 1.5, p: "snare", v: 0.25 + k * 0.03 }); }   // 最後の小節の後ろは小さなロール
   }
+  yubizukai(tr.gtr, jou);
   for (const g of GAKKI) for (const e of tr[g]) { const koe = mod(e.t, 48) + e.d - 48; if (koe > 0) e.rl = Math.max(e.rl ?? 0, Math.min(1.5, koe * tick)); }   // 小節をまたぐ音は、またいだぶんを余韻で鳴らす
   return tr;
 }
@@ -411,7 +483,7 @@ const suu = (x) => { const s = (Math.round(x * 1000) / 1000).toString(); return 
 // 1 小節ぶんの音を、長さの重みつきの並びにする。音の列と、同じ形の値の列(強さ・ずらし・滑り・揺れ・余韻・滑りの速さ・明るさ・立ち上がり)
 export function shousetsuMoji(es) {
   es = es.filter(e => e.t >= 0 && e.t < 48).sort((a, b) => a.t - b.t);
-  const o = [], retsu = Array.from({ length: 11 }, () => []), HAJIME = [".5", "0", "0", "0", ".1", ".08", "0", ".002", "0", "1", "0"]; let ima = 0;
+  const o = [], retsu = Array.from({ length: 12 }, () => []), HAJIME = [".5", "0", "0", "0", ".1", ".08", "0", ".002", "0", "1", "0", "5.3"]; let ima = 0;
   const oku = (a, w, ...ne) => { if (w <= 0) return; o.push(a + (w === 1 ? "" : "@" + suu(w)));
     retsu.forEach((rs, i) => { const x = ne[i], mae = rs[rs.length - 1];
       if (x === undefined) { if (mae) mae[1] += w; else rs.push([null, w]); }
@@ -422,11 +494,11 @@ export function shousetsuMoji(es) {
     oku("~", e.t - ima);
     const tsugi = es.slice(i + 1).find(x => x.t > e.t)?.t ?? 48, w = Math.max(0.5, Math.min(e.d, tsugi - e.t, 48 - e.t));
     const na = typeof e.p === "string" ? e.p : e.p.length > 1 ? "[" + e.p.map(OTO_NA).join(",") + "]" : OTO_NA(e.p[0]);
-    oku(na, w, suu(Math.round(e.v * 100) / 100), suu((e.yurui || 0) + (e.n || 0)), suu(e.pa ? -(e.vb || 0) : e.sl || 0), suu(e.vb || 0), suu(e.rl ?? 0.1), suu(e.sd ?? 0.08), suu(e.le ?? 0), suu(e.at ?? 0.002), suu(e.bg ?? 0), suu((e.pg ?? 1) * NERAI.gtrGain), suu(e.pa || 0)); ima = e.t + w;
+    oku(na, w, suu(Math.round(e.v * 100) / 100), suu((e.yurui || 0) + (e.n || 0)), suu(e.pa ? -(e.vb || 0) : e.sl || 0), suu(e.vb || 0), suu(e.rl ?? 0.1), suu(e.sd ?? 0.08), suu(e.le ?? 0), suu(e.at ?? 0.002), suu(e.bg ?? 0), suu((e.pg ?? 1) * NERAI.gtrGain), suu(e.pa || 0), suu(e.vr || 5.3)); ima = e.t + w;
   }
   oku("~", 48 - ima);
-  const [tsuyosa, zure, suberi, yure, hanashi, haya, akarusa, tachi, hajime, oshi, ikari] = retsu.map(tsunagu);
-  return { oto: o.join(" "), tsuyosa, zure, suberi, yure, hanashi, haya, akarusa, tachi, hajime, oshi, ikari };
+  const [tsuyosa, zure, suberi, yure, hanashi, haya, akarusa, tachi, hajime, oshi, ikari, furi] = retsu.map(tsunagu);
+  return { oto: o.join(" "), tsuyosa, zure, suberi, yure, hanashi, haya, akarusa, tachi, hajime, oshi, ikari, furi };
 }
 // 音作り。様式で変わるもの(ギターの歪み、ベースの種類)は曲から受け取る
 export const NERAI = { lyrGain: 1.1, gtrGain: 0.082, synGain: 0.62, epGain: 0.7, padGain: 0.27, brsGain: 0.43, cutGain: 1.2, bassGain: 1.8, kick: 0.35, snare: 0.4, hat: 1.2, ride: 1.3, crash: 0.8, tom: 0.3, perc: 0.5 };
@@ -456,7 +528,7 @@ const GTR_BAION = "[1, .62, .4, .18, .11, .045, .08, .055, .03, .015, .012, .008
 const neiro = (ky, haku) => { const dl = suu(haku * 0.75), N = NERAI, SI = synIro(ky); return {
   lyr: (s) => `note(${s.oto}).sound("sawtooth").unison(2).detune(.07).velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(${s.haya}).vib(5.6).vibmod(${s.yure}).gate(1).attack(${s.tachi}).release(${s.hanashi}).lpf(1300).lpq(2).lpenv(${s.akarusa}).lpattack(.04).lpdecay(.35).lpsustain(.75).gain(${N.lyrGain}).chorus(.25).pan(.56).delay(.2, ${dl}, .3).room(.3)`,
   syn: (s) => `note(${s.oto})${SI.moto}.velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(.04).vib(6).vibmod(${s.yure}).gate(1).attack(${s.tachi}).release(${s.hanashi})${SI.f}.lpenv(${s.akarusa}).lpattack(.005).lpdecay(.2).lpsustain(.6).gain(${suu(N.synGain * SI.g)}).pan(.62).delay(.18, ${dl}, .3).room(.25)`,
-  gtr: (s) => `note(${s.oto}).sound("user").partials(${GTR_BAION}).velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(${s.haya}).panchor(${s.ikari}).vib(5.3).vibmod(${s.yure}).gate(1).attack(${s.tachi}).decay(.32).sustain(.72).release(${s.hanashi})${GTR_HIZUMI ?? `.hpf(700).hpq(3).lpf(2800, 1.2).lpenv(${s.akarusa}).lpattack(.001).lpdecay(.065).lpsustain(0).ftype("ladder").drive(4).noise(.05).unison(2).detune(.04).gain(300).shape(.99, .5).distort(10, 1, "hard").triode(4).krush(1).kcutoff(9000)`}.postgain(${s.oshi}).chorus(.07).pan(.4).delay(.14, .32, .22).room(.12).bus(2)`,
+  gtr: (s) => `note(${s.oto}).sound("user").partials(${GTR_BAION}).velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(${s.haya}).panchor(${s.ikari}).vib(${s.furi}).vibmod(${s.yure}).gate(1).attack(${s.tachi}).decay(.32).sustain(.72).release(${s.hanashi})${GTR_HIZUMI ?? `.hpf(700).hpq(3).lpf(2800, 1.2).lpenv(${s.akarusa}).lpattack(.001).lpdecay(.065).lpsustain(0).ftype("ladder").drive(4).noise(.05).unison(2).detune(.04).gain(300).shape(.99, .5).distort(10, 1, "hard").triode(4).krush(1).kcutoff(9000)`}.postgain(${s.oshi}).chorus(.07).pan(.4).delay(.14, .32, .22).room(.12).bus(2)`,
   ep: (s) => `note(${s.oto}).sound("gm_epiano1").velocity(${s.tsuyosa}).nudge(${s.zure}).gate(1).release(${s.hanashi}).gain(${N.epGain}).chorus(.35).pan(.6).room(.2)`,
   pad: (s) => `note(${s.oto}).sound("supersaw").velocity(${s.tsuyosa}).gate(1).attack(.12).release(${s.hanashi}).lpf(1600).gain(${N.padGain}).pan(.5).room(.35)`,
   brs: (s) => `note(${s.oto}).sound("sawtooth").unison(3).detune(.12).spread(.6).velocity(${s.tsuyosa}).gate(1).adsr(.012, .12, .7, .07).lpf(1500).lpenv(2).lpattack(.01).lpdecay(.18).lpsustain(.5).gain(${N.brsGain}).pan(.58).room(.25)`,
@@ -473,7 +545,7 @@ const neiro = (ky, haku) => { const dl = suu(haku * 0.75), N = NERAI, SI = synIr
 const GTR_OTO = { e2: "E2", a2: "A2", c3: "C3", fs3: "Fs3", a3: "A3", c4: "C4", fs4: "Fs4", a4: "A4", c5: "C5", ds5: "Ds5", a5: "A5", c6: "C6" };
 // 輪(小節の並び)を walzer の曲の文字列にする。wa[楽器][小節番号] = その小節の音の並び
 export function kaku(wa, bars, tempo, swing, dai = "Fusion", gtrBase = "audio/gtr/", ky = null) {
-  const haku = 60 / tempo, gyou = [], NEIRO = neiro(ky, haku), KEYS = ["oto", "tsuyosa", "zure", "suberi", "yure", "hanashi", "haya", "akarusa", "tachi", "hajime", "oshi", "ikari"];
+  const haku = 60 / tempo, gyou = [], NEIRO = neiro(ky, haku), KEYS = ["oto", "tsuyosa", "zure", "suberi", "yure", "hanashi", "haya", "akarusa", "tachi", "hajime", "oshi", "ikari", "furi"];
   for (const g of GAKKI) {
     const m = Object.fromEntries(KEYS.map(k => [k, []])); let aru = false;
     for (let b = 0; b < bars; b++) { const es = wa[g]?.[b] || []; if (es.length) aru = true; const s = shousetsuMoji(es); for (const k of KEYS) m[k].push("[" + s[k] + "]"); }

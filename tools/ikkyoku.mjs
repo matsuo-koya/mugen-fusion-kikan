@@ -5,6 +5,7 @@ if (process.env.HIZUMI) setGtrHizumi(process.env.HIZUMI);
 if (process.env.SYN) setSynIro(+process.env.SYN);   // シンセリードの音色を番号で決め打ち
 if (process.env.NERAI) setNerai(JSON.parse(process.env.NERAI));
 const seed = +process.argv[2] || 1, r = ransuu(seed), kyoku = tsukuruKyoku(r, null, null, process.argv[4] || null), yaku = shinkou(kyoku, r).slice(+process.env.KARA || 0, +process.env.KAZU || 99), jou = {};
+if (process.env.OWARI) kyoku.owariKata = +process.env.OWARI;   // 終わり方を番号で決め打ち
 const wa = {}; let bar = 0; const hyou = [];
 const oku = (tr, n, na) => { ireru(wa, tr, bar, n, 9999); hyou.push(`${String(bar).padStart(4)} ${na} ` + GAKKI.filter(g => tr[g]?.length).map(g => g + ":" + tr[g].length).join(" ")); bar += n; };
 oku(hairi(kyoku, r), 1, "入り");
