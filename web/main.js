@@ -79,7 +79,7 @@ function mawaru() {
 function egaku() {
   const h = J.hyou[J.ima]; if (!h) return; const ky = h.kyoku;
   $("#dai").textContent = ky.dai; $("#ban").textContent = "No. " + String(ky.ban).padStart(2, "0");
-  $("#shousai").textContent = `${ky.henseiNa}　${ky.kata.na}　${ky.chou}　♩= ${ky.tempo}　シンセ: ${synIro(ky).na}`;
+  $("#shousai").textContent = `${ky.henseiNa}　${ky.kata.na}　${ky.chou}　♩= ${ky.tempo}　${ky.K.hammond ? "キーボード: ハモンド" : "シンセ: " + synIro(ky).na}`;
   $("#yaku").textContent = yakuNa(h.yaku);
   const hyou = $("#hyou");
   if (hyou.dataset.ban !== String(ky.ban)) {
@@ -106,8 +106,8 @@ async function hajimeru(rokuga) {
     const zen = (lo, hi) => { let s = []; for (let m = lo; m <= hi; m += 2) s.push(m); return s.join(" "); };
     const jumbi = `import { note, song, sound, samples } from "walzerjs";
 const a = note("${zen(36, 96)}").sound("gm_epiano1").gain(0); const b = note("${zen(28, 54)}").sound("gm_slap_bass_1").gain(0); const b2 = note("${zen(28, 54)}").sound("gm_electric_bass_finger").gain(0);
-samples(${JSON.stringify({ gtrE: Object.fromEntries(["E2", "A2", "C3", "Fs3", "A3", "C4", "Fs4", "A4", "C5", "Ds5", "A5", "C6"].map(f => [f.toLowerCase(), f + ".flac"])) })}, "${GTR_BASE}"); const g = note("${zen(40, 90)}").sound("gtrE").gain(0); const d = sound("rd hh oh kick snare ht mt lt cr cb rim").gain(0);
-export default song({ bpm: 120, bars: 1 }, { a, b, b2, g, d });`;
+samples(${JSON.stringify({ gtrE: Object.fromEntries(["E2", "A2", "C3", "Fs3", "A3", "C4", "Fs4", "A4", "C5", "Ds5", "A5", "C6"].map(f => [f.toLowerCase(), f + ".flac"])) })}, "${GTR_BASE}"); const g = note("${zen(40, 90)}").sound("gtrE").gain(0); const d = sound("rd hh oh kick snare ht mt lt cr cb rim").gain(0); const go = note("${zen(52, 92)}").sound("gm_electric_guitar_jazz").gain(0);
+export default song({ bpm: 120, bars: 1 }, { a, b, b2, g, d, go });`;
     await player.load(jumbi);
     kakitasu(); const ky = tempoNo(0); J.kyokuTempo = J.okutta = ky.tempo; J.swing = ky.swing; J.src = genkou(ky);
     await player.load(J.src);
@@ -299,14 +299,15 @@ function egakuButai(d) {
   J.iro = butai.egaku({ d, mado: (g) => g === "gtr" ? gtrAwase(GTR_BUTAI.flatMap(k => mado(k, d.w))) : ["kick", "snare", "hat"].includes(g) ? mado(g, d.w).map(e => ({ ...e, p: TAIKO_NA[e.p] ?? e.p })) : mado(g, d.w), shiten: erabi === "jidou" ? s.doko : erabi, yoko: erabi === "jidou" ? s.yoko : 0, hensei: s.hensei, ba: s.ba, appu: erabi === "jidou" ? !!s.appu : teAppu });
   if (J.maeHensei !== s.hensei) { J.maeHensei = s.hensei;          // 編成が替わったら、視点のボタンと譜面の凡例を合わせる
     document.querySelectorAll("#shiten button[data-h]").forEach((o) => { o.hidden = !o.dataset.h.includes(s.hensei); if (o.hidden && erabi === o.dataset.s) $("#shiten [data-s=jidou]").click(); });
-    const na = { fusionG: ["シンセ", "ギター", "ベース"], fusionL: ["リリコン・シンセ", "ギター", "ベース"] }[s.hensei];
+    const na = { fusionG: ["シンセ", "ギター", "ベース"], fusionL: ["リリコン・シンセ", "ギター", "ベース"], fusionH: ["ハモンド", "ギター", "ベース"] }[s.hensei];
     document.querySelectorAll("#hanrei b").forEach((o, i) => { o.textContent = na[i]; o.previousElementSibling.hidden = !na[i]; }); }
 }
 document.querySelectorAll("#shiten button").forEach((b) => { b.onclick = () => { erabi = b.dataset.s; teAppu = false; document.querySelectorAll("#shiten button").forEach(o => o.setAttribute("aria-pressed", o === b)); if (!player) ugokasu(); }; });
 // 待機中は 1 枚ずつしか描かないので、視点を変えたらカメラが着くまで 2 秒ほど描きつづける
 let ugokiMade = 0; function ugokasu() { const hajime = !ugokiMade || performance.now() > ugokiMade; ugokiMade = performance.now() + 2000; if (!hajime) return;
   const mawasu = () => { if (player || performance.now() > ugokiMade) return; egakuGakki(); requestAnimationFrame(mawasu); }; requestAnimationFrame(mawasu); }
-function egakuGakki() { const d = player ? imaDoko() : null; egakuButai(d); egakuGosen(d); if (!butai || $("#heimen").open) { egakuVib(d); egakuPiano(d); egakuBass(d); egakuDrums(d); } if (roku) egakuRokuga(d); }
+let saigoE = 0;   // 最後に描いた時刻
+function egakuGakki() { saigoE = performance.now(); const d = player ? imaDoko() : null; egakuButai(d); egakuGosen(d); if (!butai || $("#heimen").open) { egakuVib(d); egakuPiano(d); egakuBass(d); egakuDrums(d); } if (roku) egakuRokuga(d); }
 
 // ---- 収録: 画面を 1 枚の絵(1920×1080)に組み直し、音と一緒に MP4 にする ----
 let roku = null;
@@ -380,10 +381,13 @@ function rokugaHajime(ky) {
     $("#rokugaJou").textContent = `収録しました: ${na}　${(blob.size / 1e6).toFixed(1)} MB${mp4 ? "" : "(このブラウザは MP4 で録れないため WebM)"}`;
     if (!q.get("mute")) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = na; a.click(); }
     const rb = $("#rokuga"); rb.disabled = false; rb.textContent = "新しい曲を頭から MP4 に収録"; rb.onclick = () => hajimeru(true); };
-  const t0 = performance.now(); roku = { x: c.getContext("2d"), rec, kyoku: ky }; egakuRokuga(null); rec.start(1000);
-  $("#rokugaJou").textContent = "収録中… 止めるまで何曲でも録り続けます。タブを前に出したままにしてください";
+  // タブが裏へ回ったり窓が隠れたりすると requestAnimationFrame が止まり、収録の絵が固まる。裏でも止まらない Worker の時計で描きつづける(2026-12-14 持ち主: 30 秒から絵が変わらない)
+  let tokei = null; try { tokei = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); let n = 0;
+    tokei.onmessage = () => { if (!roku || !player) return; if (performance.now() - saigoE > 90) { egakuGakki(); if (++n % 3 === 0) mawaru(); } }; } catch (e) {}
+  const t0 = performance.now(); roku = { x: c.getContext("2d"), rec, kyoku: ky, tokei }; egakuRokuga(null); rec.start(1000);
+  $("#rokugaJou").textContent = "収録中… 止めるまで何曲でも録り続けます。タブは前に出したままが確実です";
 }
-function rokugaOwari() { if (!roku) return; const rec = roku.rec; roku = null; if (rec.state !== "inactive") rec.stop(); }
+function rokugaOwari() { if (!roku) return; const rec = roku.rec; if (roku.tokei) roku.tokei.terminate(); roku = null; if (rec.state !== "inactive") rec.stop(); }
 egakuGakki(); addEventListener("resize", () => { if (!player) egakuGakki(); });
 if (q.get("fuu")) $("#hensei").value = q.get("fuu");   // ?fuu=shissou などで曲調を決める
 $("#hensei").onchange = () => { $("#henseiJou").textContent = player ? "次の曲から変わります" : ""; if (!player) egakuGakki(); };

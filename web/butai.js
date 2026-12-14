@@ -6,9 +6,9 @@ import * as T from "three";
 const KURO = [1, 3, 6, 8, 10], kuro = (m) => KURO.includes(((m % 12) + 12) % 12);
 const IRO = { ai: 0x0d2b52, yuka: 0x123a6b, kami: 0xf1ede2, shu: 0xff6a2b, ao: 0x7fc4ff, kin: 0xd8a84a, ki: 0x9a5524, sumi: 0x0a1626 };
 const hasamu = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-export const BASHO = { vib: [-2.5, 0, 1.6], pno: [2.3, 0, 1.75], bass: [0.2, 0.75, -1.4], drums: [-2.7, 0, -2.3], org: [2.2, 0, 1.3], gtr: [-3.2, 0.7, 1.6], leslie: [0.4, 0, -2.2], sax: [-0.6, 0, 2.1] };
+export const BASHO = { vib: [-2.5, 0, 1.6], pno: [2.3, 0, 1.75], bass: [0.2, 0.75, -1.4], drums: [-2.7, 0, -2.3], org: [2.2, 0, 1.3], gtr: [-3.2, 0.7, 1.6], leslie: [3.1, 0, -1.0], sax: [-0.6, 0, 2.1] };
 // 編成ごとに舞台へ出す楽器
-const DERU = { quartet: ["vib", "pno", "bass", "drums"], trio: ["pno", "bass", "drums"], organ: ["org", "gtr", "drums", "leslie"], sax: ["sax", "pno", "bass", "drums"], fusionG: ["gtr", "org", "bass", "drums"], fusionL: ["sax", "gtr", "org", "bass", "drums"] };
+const DERU = { quartet: ["vib", "pno", "bass", "drums"], trio: ["pno", "bass", "drums"], organ: ["org", "gtr", "drums", "leslie"], sax: ["sax", "pno", "bass", "drums"], fusionG: ["gtr", "org", "bass", "drums"], fusionL: ["sax", "gtr", "org", "bass", "drums"], fusionH: ["gtr", "org", "bass", "drums", "leslie"] };
 // 視点: [見る点, カメラの位置]。寄りは「奏者の肩越し」
 const SHITEN = {
   zen: { miru: [0.3, 0.6, -0.5], oku: [0.3, 5.0, 6.7] },
@@ -189,7 +189,7 @@ function tsukuruLeslie() {
   hako(0.8, 0.44, 0.02, 0, 1.26, -0.3, kuroi); for (let i = 0; i < 4; i++) hako(0.8, 0.03, 0.03, 0, 0.3 + i * 0.16, 0.36, kuroi);
   const mawaru = new T.Group(); mawaru.position.set(0, 1.26, 0); g.add(mawaru);
   for (const s of [1, -1]) { const h = new T.Mesh(new T.CylinderGeometry(0.13, 0.03, 0.3, 20, 1, true).rotateZ(-s * Math.PI / 2), new T.MeshStandardMaterial({ color: IRO.kin, roughness: 0.35, metalness: 0.4, side: T.DoubleSide, emissive: IRO.shu, emissiveIntensity: s > 0 ? 0.5 : 0 })); h.position.set(s * 0.2, 0.03, 0); h.rotation.z = s * 0.3; mawaru.add(h); }   // 口は外向きで、少し上を向く
-  return { g, egaku(m, tick, dt) { const naru = [...m("org"), ...m("orgL")].some(e => tick >= e.t && tick < e.t + e.d); this.haya = (this.haya ?? 0.4) + ((naru ? 1.8 : 0.35) - (this.haya ?? 0.4)) * Math.min(1, dt * 1.2); mawaru.rotation.y += this.haya * 2 * Math.PI * dt; } };
+  return { g, egaku(m, tick, dt) { const naru = [...m("org"), ...m("orgL"), ...m("syn")].some(e => tick >= e.t && tick < e.t + e.d); this.haya = (this.haya ?? 0.4) + ((naru ? 1.8 : 0.35) - (this.haya ?? 0.4)) * Math.min(1, dt * 1.2); mawaru.rotation.y += this.haya * 2 * Math.PI * dt; } };
 }
 // ---- ギター(フルアコ): 正面を見せて立てる。押さえている所に印、はじいた弦が光る ----
 function tsukuruGuitar() {
@@ -359,20 +359,37 @@ function tsukuruLyricon() {
     kagi.forEach((o, i) => { const osu = e && (i < 6 ? i <= Math.max(0, Math.min(5, Math.round((86 - p) / 3))) : (p + i) % 3 === 0); o.material.emissiveIntensity += ((osu ? 0.9 : 0) - o.material.emissiveIntensity) * Math.min(1, dt * 18); }); } };
 }
 // シンセ: 2 段積み。下の段(61 鍵)はエレピとパッド、上の段(49 鍵)はシンセのソロ。押した鍵が光って沈む(和音 = 青、単音 = 朱)
+// キーボードは 2 通りの姿を持つ: シンセ 2 段と、ハモンド(2026-12-14 持ち主「鍵盤もハモンドに」)。kata(true) でハモンドに替わる
 function tsukuruSynth() {
+  const g = new T.Group(), S = tsukuruKenban(false), H = tsukuruKenban(true); g.add(S.g, H.g); H.g.visible = false; let ima = S;
+  return { g, kata(h) { if ((ima === H) === !!h) return; ima = h ? H : S; S.g.visible = !h; H.g.visible = !!h; }, temoto: (p) => ima.temoto(p), te: (v) => ima.te(v), egaku: (m, tick, dt) => ima.egaku(m, tick, dt) };
+}
+function tsukuruKenban(ham) {
   const g = new T.Group(), kuroi = zai(0x15181d, { roughness: 0.45 }), tetsu = zai(0x2a2f38, { roughness: 0.5, metalness: 0.6 }), tsumamiZai = zai(0x8d949e, { roughness: 0.4, metalness: 0.4 });
   const dan = (lo, hi, y, z, katamuki, w) => { const o = new T.Group(); o.position.set(0, y, z); o.rotation.x = katamuki; g.add(o);
     const shiro = []; for (let m = lo; m <= hi; m++) if (!kuro(m)) shiro.push(m);
     const kw = w / shiro.length, keys = new Map(), hako = (ww, h, d, x, yy, zz, mat) => { const me = new T.Mesh(new T.BoxGeometry(ww, h, d), mat); me.position.set(x, yy, zz); o.add(me); return me; };
-    hako(w + 0.16, 0.07, 0.44, 0, -0.045, -0.07, kuroi); hako(w + 0.16, 0.018, 0.16, 0, 0.0, -0.21, zai(0x20242b, { roughness: 0.5 }));
+    if (ham) hako(w + 0.04, 0.05, 0.25, 0, -0.035, 0.03, kuroi);   // ハモンドは鍵の台だけ。つまみや表示窓は無い
+    else { hako(w + 0.16, 0.07, 0.44, 0, -0.045, -0.07, kuroi); hako(w + 0.16, 0.018, 0.16, 0, 0.0, -0.21, zai(0x20242b, { roughness: 0.5 }));
     for (let i = 0; i < 9; i++) { const t = new T.Mesh(new T.CylinderGeometry(0.014, 0.016, 0.022, 14), tsumamiZai); t.position.set(-w / 2 + 0.08 + i * 0.075, 0.018, -0.21); o.add(t); }
-    hako(0.34, 0.004, 0.07, w * 0.25, 0.011, -0.21, new T.MeshStandardMaterial({ color: 0x0a1626, emissive: IRO.ao, emissiveIntensity: 0.5 }));   // 表示窓
+    hako(0.34, 0.004, 0.07, w * 0.25, 0.011, -0.21, new T.MeshStandardMaterial({ color: 0x0a1626, emissive: IRO.ao, emissiveIntensity: 0.5 })); }   // 表示窓
     shiro.forEach((m, i) => keys.set(m, { me: hako(kw * 0.92, 0.02, 0.2, -w / 2 + (i + 0.5) * kw, 0, 0.04, new T.MeshStandardMaterial({ color: IRO.kami, roughness: 0.4, emissive: IRO.shu, emissiveIntensity: 0 })), y: 0 }));
     for (let m = lo; m <= hi; m++) if (kuro(m)) keys.set(m, { me: hako(kw * 0.55, 0.022, 0.12, -w / 2 + (shiro.indexOf(m - 1) + 1) * kw, 0.014, 0.0, new T.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.35, emissive: IRO.shu, emissiveIntensity: 0 })), y: 0.014 });
     return keys; };
-  const shita = dan(36, 96, 0.86, 0.12, 0, 1.75), ue = dan(48, 96, 1.1, -0.2, 0.24, 1.42);
-  const bo = (w, h, d, x, y, z) => { const me = new T.Mesh(new T.BoxGeometry(w, h, d), tetsu); me.position.set(x, y, z); g.add(me); };
-  for (const s of [-1, 1]) { bo(0.05, 0.8, 0.05, s * 0.72, 0.4, -0.02); bo(0.06, 0.04, 0.8, s * 0.72, 0.02, 0); bo(0.04, 0.3, 0.04, s * 0.6, 0.93, -0.26); } bo(1.44, 0.04, 0.04, 0, 0.3, -0.02);
+  // ハモンドは 61 鍵が 2 段。上の段は奥へ下がって少し高い
+  const shita = ham ? dan(36, 96, 0.86, 0.16, 0, 1.5) : dan(36, 96, 0.86, 0.12, 0, 1.75), ue = ham ? dan(36, 96, 0.94, -0.07, 0, 1.5) : dan(48, 96, 1.1, -0.2, 0.24, 1.42);
+  const bo = (w, h, d, x, y, z, mat = tetsu) => { const me = new T.Mesh(new T.BoxGeometry(w, h, d), mat); me.position.set(x, y, z); g.add(me); return me; };
+  if (ham) {   // 木の箱、ドローバー、脚(足鍵盤は持ち主の指定で付けない)
+    const ki = zai(0x5a3418, { roughness: 0.6 }), kiKoi = zai(0x3d2210, { roughness: 0.65 });
+    for (const s of [-1, 1]) bo(0.07, 0.3, 0.74, s * 0.82, 0.9, -0.12, ki);                       // 両わきの板
+    bo(1.7, 0.1, 0.72, 0, 0.77, -0.12, ki); bo(1.7, 0.72, 0.04, 0, 0.72, -0.47, ki);               // 鍵の下の箱、背の板
+    bo(1.7, 0.04, 0.3, 0, 1.07, -0.34, ki); bo(1.7, 0.1, 0.03, 0, 1.01, -0.2, kiKoi);              // 天板、その下の前板
+    const ita = bo(1.5, 0.02, 0.12, 0, 0.985, -0.13, zai(0x15181d, { roughness: 0.5 })); ita.rotation.x = 0.45;   // ドローバーの並ぶ斜めの板
+    const DB = [0x6b3a1c, 0x6b3a1c, 0xf1ede2, 0xf1ede2, 0x111111, 0xf1ede2, 0x111111, 0x111111, 0xf1ede2], DERU_DB = [1, 1, 0.8, 0.4, 0, 0.3, 0, 0.2, 0.1];
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 9; i++) { const n = 0.02 + DERU_DB[i] * (k % 2 ? 0.6 : 1) * 0.05, d = bo(0.02, 0.014, n, -0.66 + k * 0.36 + i * 0.027, 1.0 - n * 0.2, -0.12 + n * 0.45, zai(DB[i], { roughness: 0.4 })); d.rotation.x = 0.45; }
+    for (const sx of [-1, 1]) for (const z of [0.2, -0.44]) { const ashi = new T.Mesh(new T.CylinderGeometry(0.035, 0.022, 0.72, 12), ki); ashi.position.set(sx * 0.8, 0.36, z); g.add(ashi); }
+    bo(1.6, 0.05, 0.05, 0, 0.16, -0.44, ki);
+  } else { for (const s of [-1, 1]) { bo(0.05, 0.8, 0.05, s * 0.72, 0.4, -0.02); bo(0.06, 0.04, 0.8, s * 0.72, 0.02, 0); bo(0.04, 0.3, 0.04, s * 0.6, 0.93, -0.26); } bo(1.44, 0.04, 0.04, 0, 0.3, -0.02); }
   let teKey = ue.get(72).me;
   // 押した鍵は、鍵そのものの色も変える(白鍵は明るい照明の下で光らせるだけでは色が変わって見えなかった、2026-12-14 持ち主)。
   // 点くのは一瞬で、消えるのはゆっくり。短い音でも 4 tick は点け、同じ鍵の打ち直しは頭で強く光らせて分かるようにする
@@ -475,6 +492,7 @@ export function tsukuruButai(canvas) {
     ookisa(w, h) { if (w === W && h === H) return; W = w; H = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); },
     // d: いまの位置(無ければ待機)。mado(名前): いまの小節の頭を 0 とした音の並び。shiten: 見せる楽器。yoko: 寄りの角度を少し振る(-1〜1)
     egaku({ d, mado, shiten = "zen", yoko = 0, hensei = "quartet", ba = null, appu = false }) {   // appu = 手元のアップ(弾いている指板、鍵盤の所へ寄る)   // ba = 曲のいまの場面 {shu, dare, netsu, key, tan, fuu}
+      gakki.org.kata(hensei === "fusionH");
       const deru = DERU[hensei] || DERU.quartet; for (const na in gakki) gakki[na].g.visible = akari[na].visible = deru.includes(na);
       if (shiten !== "zen" && !deru.includes(shiten)) shiten = "zen";
       const toki = performance.now(), dt = Math.min(0.1, (toki - maeToki) / 1000); maeToki = toki; jikan += dt;
