@@ -26,7 +26,7 @@
 - `web/` 画面。44 小節の輪を walzer に鳴らさせ、鳴っている所より先の小節だけを書き足し続ける。立体のステージ(three.js)、流れる五線譜、MP4 収録
 - `audio/gtr/` カッティングのギターの録音(頭の無音を切ったもの)
 - `audio/gtrs/` リードギターの音。歪んだギターの長い音を 12 個、3 半音おきに切り出したもの。あいだの高さは近い音をずらして鳴らす。前の音に戻すには URL に `?gtr=mukashi`
-- `walzer/` 演奏エンジン walzer(MIT)に手を入れたもの。歪みの後ろの音色の段(`postlpf` `posthpf` `posteq`)と、左右に広がるコーラス(`space`)を足してある。リードギターはこのコーラスを使う
+- `walzer/` 演奏エンジン walzer(MIT、Dominik Scholz 作)に手を入れたもの(https://github.com/matsuo-koya/walzer の枝 `fusion-fx`)。歪みの後ろの音色の段(`postlpf` `posthpf` `posteq`)と、左右に広がるコーラス(`space`)を足してある。リードギターはこのコーラスを使う
 - `docs/` GitHub Pages に出している一式(`tools/pages.sh` が作る)
 - `tools/kubaru.sh` まとめて自分のサーバーへ配る(配り先は `tools/kubaru.local` に書く)
 - `tools/ikkyoku.mjs` 1 曲を walzer の曲ファイルにする

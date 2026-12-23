@@ -1,3 +1,4 @@
 [submodule "walzer"]
 	path = walzer
-	url = https://github.com/DominikScholz/walzer
+	url = https://github.com/matsuo-koya/walzer
+	branch = fusion-fx
