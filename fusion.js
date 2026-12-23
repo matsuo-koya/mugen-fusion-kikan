@@ -240,13 +240,20 @@ function sanren(ons, r, ne) {
   return out.sort((x, y) => x.tk - y.tk);
 }
 function solo(bars, r, { nagasa, lo, hi, netsu, p0 }) {
-  const out = []; let p = p0 ?? Math.round((lo + hi) / 2), dir = 1, owari = -99;
+  const out = []; let p = p0 ?? Math.round((lo + hi) / 2), dir = 1, owari = -99, nami = 0, mmuki = 0;
+  // 足した分(跳躍と折り返し)は別の乱数で決める。元からの乱数(r)の使い方を変えず、ほかの場面の出方を変えないため
+  const r2 = ransuu((Math.imul([...Array(nagasa)].reduce((a, _, b) => Math.imul(a ^ koodo(bars, b * 48).root * 31 + b, 16777619), 2166136261 ^ (p ?? 0) * 7 + nagasa), 2654435761) >>> 0) % 2147483646 + 1); for (let i = 0; i < 4; i++) r2();
   for (let b = 0; b < nagasa; b++) {
     const ne = netsu(b), cell = r.omomi(SOLO_KATA.map(c => [c, Math.max(0.05, 1 - Math.abs(c.h - ne) * 1.6)])), ons = sanren(yomuKata(cell.s).map(o => ({ tk: o.s * S, d: o.n * S })), r, ne);
     const shu = r.omomi([["sc", 3], ["pn", 3], ["t", 1.5], ["seq", ne > 0.5 ? 2 : 0.5]]);
     ons.forEach((o, i) => { const t = b * 48 + o.tk, d = o.d, c = koodo(bars, t + Math.min(d, 6)), tt = hashigo(c, "t"), lad = hashigo(c, shu === "seq" ? "sc" : shu);
       if (t - owari >= 12) p = chikai(p + r.int(-5, 5), tt);
-      else p = susumu(p, lad, shu === "seq" ? (i % 4 === 0 ? -2 * dir : dir) : (r.chance(0.82) ? dir : -dir) * (shu === "t" || r.chance(0.85) ? 1 : 2));
+      else { const mp = p;
+        if (shu !== "seq" && nami >= 3 && r2.chance(NERAI.soloOri)) dir = -dir;   // 同じ向きに 4 音つづいたら、折り返しやすくする
+        p = susumu(p, lad, shu === "seq" ? (i % 4 === 0 ? -2 * dir : dir) : (r.chance(0.82) ? dir : -dir) * (shu === "t" || r.chance(0.85) ? 1 : 2));
+        // 跳躍: 和音の音へ 5 度前後(たまに 1 オクターブ近く)跳ぶ。跳んだあとは逆向きに順に戻る(跳んだ隙間を埋める)
+        if (shu !== "seq" && d < 12 && r2.chance(NERAI.soloTobi)) { const muki = r2.chance(0.6) ? -dir : dir, q = susumu(mp, tt, muki * (r2.chance(0.25) ? 3 : 2)); if (q < hi && q > lo) { p = q; dir = -muki; nami = 0; } }
+        const m = Math.sign(p - mp); nami = m !== 0 && m === mmuki ? nami + 1 : 1; mmuki = m; }
       if (p >= hi) { dir = -1; p = susumu(p, lad, -2); } if (p <= lo) { dir = 1; p = susumu(p, lad, 2); }
       if (d >= 12) p = chikai(p, tt);
       if (r.chance(0.1)) dir = -dir;
@@ -581,7 +588,7 @@ export function shousetsuMoji(es, rm0 = 0.2) {
   return { oto: o.join(" "), tsuyosa, zure, suberi, yure, hanashi, haya, akarusa, tachi, hajime, oshi, ikari, furi, hibiki };
 }
 // 音作り。様式で変わるもの(ギターの歪み、ベースの種類)は曲から受け取る
-export const NERAI = { lyrOto: '.sound("sawtooth").unison(2).detune(.07)', lyrLpf: 1300, lyrQ: 2, lyrGain: 1.1, gtrGain: 0.104, gtrPg: 0.7, gtrVbBai: 1, gtrVr: 6.8, gtrHidariBg: 0, soloRoom: 0.3, synGain: 0.62, epGain: 0.7, padGain: 0.27, brsGain: 0.43, cutGain: 1.2, bassGain: 1.8, kick: 0.35, snare: 0.4, hat: 1.2, ride: 1.3, crash: 0.8, tom: 0.3, perc: 0.5, hamGain: 0.62, hamEp: 0.48, hamPad: 0.31, hamBrs: 0.18, conga: 0.7 };
+export const NERAI = { lyrOto: '.sound("sawtooth").unison(2).detune(.07)', lyrLpf: 1300, lyrQ: 2, lyrGain: 1.1, gtrGain: 0.104, gtrPg: 0.7, gtrVbBai: 1, gtrVr: 6.8, gtrHidariBg: 0, soloTobi: 0.14, soloOri: 0.45, soloRoom: 0.3, synGain: 0.62, epGain: 0.7, padGain: 0.27, brsGain: 0.43, cutGain: 1.2, bassGain: 1.8, kick: 0.35, snare: 0.4, hat: 1.2, ride: 1.3, crash: 0.8, tom: 0.3, perc: 0.5, hamGain: 0.62, hamEp: 0.48, hamPad: 0.31, hamBrs: 0.18, conga: 0.7 };
 export const setNerai = (o) => Object.assign(NERAI, o);
 // シンセリードの音色。曲ごとに 1 つ(2026-12-13 持ち主「矩形波など、複数の音色を曲によって使い分ける」)。乱数は使わず調とテンポから決めるので、同じ種の曲のほかの中身は変わらない。g = 音量をそろえる係数
 export const SYN_IRO = [
