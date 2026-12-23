@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.." || exit 1
 node -e 'require("./walzer/node_modules/esbuild").build({entryPoints:["web/main.js"],bundle:true,format:"esm",outfile:"dist/app.js",target:"es2022",logLevel:"warning"}).catch(()=>process.exit(1))' || exit 1
 cp web/index.html dist/
+mkdir -p dist/audio/gtrs && rsync -a audio/gtrs/ dist/audio/gtrs/
 [ -d dist/engine ] || { rsync -a walzer/public/engine walzer/public/audio dist/; mkdir -p dist/audio/gtr && rsync -a audio/gtr/ dist/audio/gtr/; }
 [ -f tools/kubaru.local ] || { echo "dist/ にまとめた(tools/kubaru.local が無いので配っていない)"; exit 0; }
 . tools/kubaru.local

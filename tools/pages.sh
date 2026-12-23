@@ -5,7 +5,7 @@ node -e 'require("./walzer/node_modules/esbuild").build({entryPoints:["web/main.
 cp web/index.html docs/
 rsync -a --delete walzer/public/engine/ docs/engine/
 rsync -a --delete --exclude gtr walzer/public/audio/ docs/audio/
-mkdir -p docs/audio/gtr && rsync -a --delete audio/gtr/ docs/audio/gtr/
+mkdir -p docs/audio/gtr docs/audio/gtrs && rsync -a --delete audio/gtr/ docs/audio/gtr/ && rsync -a --delete audio/gtrs/ docs/audio/gtrs/
 cp walzer/LICENSE docs/engine/LICENSE-walzer.txt; cp walzer/public/THIRD_PARTY_NOTICES.txt docs/engine/
 touch docs/.nojekyll
 du -sh docs

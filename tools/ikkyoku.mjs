@@ -1,6 +1,7 @@
 // 1 曲を walzer の曲ファイルにする。使い方: node tools/ikkyoku.mjs 種 出力.music.js [様式] 。KAZU=n で頭から n 場面だけ、DAKE=楽器,楽器 でその楽器だけ
 import { writeFileSync } from "node:fs";
-import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, GAKKI, setNerai, setGtrHizumi, setGtrMoto, setRokuon, setSynIro } from "../fusion.js";
+import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, GAKKI, setNerai, setGtrHizumi, setGtrMoto, setRokuon, setSynIro, setGtrMukashi } from "../fusion.js";
+if (process.env.MUKASHI) setGtrMukashi();   // リードギターを 2026-12-23 より前の音(walzer の歪み)に戻す
 if (process.env.HIZUMI) setGtrHizumi(process.env.HIZUMI);
 if (process.env.ROKUON) setRokuon(+process.env.ROKUON);
 if (process.env.MOTO) setGtrMoto(process.env.MOTO, process.env.ADSR);   // ギターの元の音を差し替える(ADSR は音量の形。空文字なら付けない)

@@ -1,7 +1,7 @@
 // 無限フュージョン機関の画面側(無限ジャズコンボの画面を元にしている)。64 小節の輪を walzer に鳴らさせ、鳴っている所より先の小節だけを書き足し続ける。
 import { Player } from "../walzer/src/index.ts";
 import { tsukuruButai } from "./butai.js";
-import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, yonDare, HENSEI, synIro } from "../fusion.js";
+import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, yonDare, HENSEI, synIro, setGtrMukashi } from "../fusion.js";
 
 // walzer 0.2.0 は ±1 を少しでも超えた音源を無効として曲ごと止める。Chrome が MP3 を戻すと 1.00006 が 1 つ出る
 // (FluidR3 のウッドベース)ので、戻した直後に ±1 へ収める。
@@ -12,6 +12,7 @@ import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa
 const WA = 44;                                   // 輪の小節数(パートが多いので、曲の文字数の上限 10 万字に収まるよう短くしている。48 だと最大 94,765 字まで来た)
 const $ = (q) => document.querySelector(q);
 const q = new URLSearchParams(location.search);
+if (q.get("gtr") === "mukashi") setGtrMukashi();   // 比べ用: リードギターを前の音(walzer の歪み)に戻す(?gtr=mukashi)
 const seed = +(q.get("seed") || Math.floor(Math.random() * 1e9));
 const r = ransuu(seed);
 const J = window.__combo = { seed, wa: {}, hyou: [], kakareta: 0, ima: -1, mawari: 0, maeWa: 0, kyokuTempo: 0, okuri: 0, kiroku: [], e: null };

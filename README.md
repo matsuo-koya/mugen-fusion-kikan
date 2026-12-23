@@ -25,6 +25,7 @@
 - `fusion.js` 曲と演奏を作る。音は出さず、walzer の曲(文字列)を書き出す
 - `web/` 画面。44 小節の輪を walzer に鳴らさせ、鳴っている所より先の小節だけを書き足し続ける。立体のステージ(three.js)、流れる五線譜、MP4 収録
 - `audio/gtr/` カッティングのギターの録音(頭の無音を切ったもの)
+- `audio/gtrs/` リードギターの音。歪んだギターの長い音を 12 個、3 半音おきに切り出したもの。あいだの高さは近い音をずらして鳴らす。前の音に戻すには URL に `?gtr=mukashi`
 - `docs/` GitHub Pages に出している一式(`tools/pages.sh` が作る)
 - `tools/kubaru.sh` まとめて自分のサーバーへ配る(配り先は `tools/kubaru.local` に書く)
 - `tools/ikkyoku.mjs` 1 曲を walzer の曲ファイルにする
@@ -51,7 +52,8 @@ python3 -m http.server 8000 --directory docs
 ## 音源の出どころ
 
 - リリコン、シンセ、パッド、ブラス、ハモンド、コンガ: 合成音
-- リードギター、エレピ、ベース: FluidR3 GM (MIT、実行時に取得)。リードギターはクリーンのジャズギターの録音を歪ませたもの
+- リードギター: 作者が用意した録音から切り出した 12 音(`audio/gtrs/`)
+- エレピ、ベース: FluidR3 GM (MIT、実行時に取得)。`?gtr=mukashi` のリードギターも同じ音源で、クリーンのジャズギターの録音を歪ませたもの
 - カッティングのギター: tonejs-instruments の guitar-electric (Nicholaus P. Brosowsky、CC BY 3.0)。頭の無音を切って FLAC にした
 - ドラム: uzu-drumkit と Sonic Pi (CC0)
 
