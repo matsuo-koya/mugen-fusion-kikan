@@ -588,7 +588,7 @@ export function shousetsuMoji(es, rm0 = 0.2) {
   return { oto: o.join(" "), tsuyosa, zure, suberi, yure, hanashi, haya, akarusa, tachi, hajime, oshi, ikari, furi, hibiki };
 }
 // 音作り。様式で変わるもの(ギターの歪み、ベースの種類)は曲から受け取る
-export const NERAI = { lyrOto: '.sound("sawtooth").unison(2).detune(.07)', lyrLpf: 1300, lyrQ: 2, lyrGain: 1.1, gtrGain: 0.104, gtrPg: 0.7, gtrVbBai: 1, gtrVr: 6.8, gtrHidariBg: 0, soloTobi: 0.14, soloOri: 0.45, soloRoom: 0.3, synGain: 0.62, epGain: 0.7, padGain: 0.27, brsGain: 0.43, cutGain: 1.2, bassGain: 1.8, kick: 0.35, snare: 0.4, hat: 1.2, ride: 1.3, crash: 0.8, tom: 0.3, perc: 0.5, hamGain: 0.62, hamEp: 0.48, hamPad: 0.31, hamBrs: 0.18, conga: 0.7 };
+export const NERAI = { lyrOto: '.sound("sawtooth").unison(2).detune(.07)', lyrLpf: 1300, lyrQ: 2, lyrGain: 1.1, gtrGain: 0.104, gtrPg: 0.7, gtrVbBai: 1, gtrVr: 6.8, gtrHidariBg: 0, gtrChorus: 0.07, gtrSpace: 0, gtrSpaceHz: 0.5, gtrSpaceMs: 3, soloTobi: 0.14, soloOri: 0.45, soloRoom: 0.3, synGain: 0.62, epGain: 0.7, padGain: 0.27, brsGain: 0.43, cutGain: 1.2, bassGain: 1.8, kick: 0.35, snare: 0.4, hat: 1.2, ride: 1.3, crash: 0.8, tom: 0.3, perc: 0.5, hamGain: 0.62, hamEp: 0.48, hamPad: 0.31, hamBrs: 0.18, conga: 0.7 };
 export const setNerai = (o) => Object.assign(NERAI, o);
 // シンセリードの音色。曲ごとに 1 つ(2026-12-13 持ち主「矩形波など、複数の音色を曲によって使い分ける」)。乱数は使わず調とテンポから決めるので、同じ種の曲のほかの中身は変わらない。g = 音量をそろえる係数
 export const SYN_IRO = [
@@ -602,11 +602,11 @@ export let SYN_ERABU = null; export const setSynIro = (x) => { SYN_ERABU = x; };
 export const synIro = (ky) => SYN_IRO[SYN_ERABU ?? (ky ? mod((ky.key ?? 0) * 3 + Math.round(ky.tempo ?? 0), SYN_IRO.length) : 0)];
 // 2026-12-23 持ち主が採用: リードギターは Suno の弾き直しから切り出した録音(audio/gtrs、歪みもスピーカーの響きも録音に入っている)で鳴らす。walzer の歪みは通さない。
 //   左手でつないだ音は録音の頭 80 ms(ピッキングの音)を飛ばして鳴らし、ピッキングした音だけフィルターが一瞬開く。ビブラートは Suno を測った速さ 5.3 Hz、幅は持ち主の耳で元の 1.73 倍
-export const setGtrSuno = () => { GTR_MOTO = '.sound("gtrS")'; GTR_ADSR = null; GTR_HIZUMI = GTR_SUNO; ROKUON = 4; Object.assign(NERAI, { gtrPg: 0.1, gtrGain: 1.2, gtrVbBai: 1.73, gtrVr: 5.3, gtrHidariBg: 0.02 }); };
+export const setGtrSuno = () => { GTR_MOTO = '.sound("gtrS")'; GTR_ADSR = null; GTR_HIZUMI = GTR_SUNO; ROKUON = 4; Object.assign(NERAI, { gtrPg: 0.1, gtrGain: 1.2, gtrVbBai: 1.73, gtrVr: 5.3, gtrHidariBg: 0.02, gtrSpace: 0.8, gtrSpaceMs: 4 }); };
 const GTR_SUNO = '.hpf(80).lpf(3800, .7).lpenv($A).lpattack(.001).lpdecay(.14).lpsustain(0)';
 export let GTR_HIZUMI = null; export const setGtrHizumi = (x) => { GTR_HIZUMI = x; };   // 試し用: 歪みの段を差し替える
 export let GTR_MOTO = null, GTR_ADSR = null; export const setGtrMoto = (m, a) => { GTR_MOTO = m; GTR_ADSR = a ?? null; };   // 試し用: 元の音(と音量の形)を差し替える
-export const setGtrMukashi = () => { GTR_MOTO = null; GTR_ADSR = null; GTR_HIZUMI = null; ROKUON = 0.95; Object.assign(NERAI, { gtrPg: 0.7, gtrGain: 0.104, gtrVbBai: 1, gtrVr: 6.8, gtrHidariBg: 0 }); };   // それまでの音(36 番: クリーンの録音を walzer で歪ませる)に戻す。比べ用
+export const setGtrMukashi = () => { GTR_MOTO = null; GTR_ADSR = null; GTR_HIZUMI = null; ROKUON = 0.95; Object.assign(NERAI, { gtrPg: 0.7, gtrGain: 0.104, gtrVbBai: 1, gtrVr: 6.8, gtrHidariBg: 0, gtrSpace: 0, gtrSpaceMs: 3 }); };   // それまでの音(36 番: クリーンの録音を walzer で歪ませる)に戻す。比べ用
 setGtrSuno();
 // リードギターはディストーション(持ち主の指定)。[歪みの深さ, 高域の上限]。測って、波形がつぶれるのを確かめた形(triode や gain を上げるだけでは歪まなかった)
 // リードギターの音。2026-12-13 に持ち主が ChatGPT から貰った助言の形(それまでは録音のギターを深く歪ませていて、シンセに聞こえると言われ続けた):
@@ -644,7 +644,7 @@ const neiro = (ky, haku) => { const dl = suu(haku * 0.75), N = NERAI, SI = synIr
 const neiro0 = (ky, haku, dl, N, SI) => { return {
   lyr: (s) => `note(${s.oto})${N.lyrOto}.velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(${s.haya}).vib(5.6).vibmod(${s.yure}).gate(1).attack(${s.tachi}).release(${s.hanashi}).lpf(${N.lyrLpf}).lpq(${N.lyrQ}).lpenv(${s.akarusa}).lpattack(.04).lpdecay(.35).lpsustain(.75).gain(${N.lyrGain}).chorus(.25).pan(.56).delay(.2, ${dl}, .3).room(${s.hibiki})`,
   syn: (s) => `note(${s.oto})${SI.moto}.velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(.04).vib(6).vibmod(${s.yure}).gate(1).attack(${s.tachi}).release(${s.hanashi})${SI.f}.lpenv(${s.akarusa}).lpattack(.005).lpdecay(.2).lpsustain(.6).gain(${suu(N.synGain * SI.g)}).pan(.62).delay(.18, ${dl}, .3).room(${s.hibiki})`,
-  gtr: (s) => `note(${s.oto})${GTR_MOTO ?? `.sound("gm_electric_guitar_jazz")`}.begin(${s.hajime}).velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(${s.haya}).panchor(${s.ikari}).vib(${s.furi}).vibmod(${s.yure}).gate(1).attack(${s.tachi})${GTR_ADSR ?? ""}.release(${s.hanashi})${GTR_HIZUMI?.replaceAll("$A", s.akarusa) ?? gtrHizumi(ky).replaceAll("$A", s.akarusa)}.postgain(${s.oshi}).chorus(.07).pan(.4).delay(.14, .32, .22).room(${s.hibiki}).bus(2)`,
+  gtr: (s) => `note(${s.oto})${GTR_MOTO ?? `.sound("gm_electric_guitar_jazz")`}.begin(${s.hajime}).velocity(${s.tsuyosa}).nudge(${s.zure}).penv(${s.suberi}).pdecay(${s.haya}).panchor(${s.ikari}).vib(${s.furi}).vibmod(${s.yure}).gate(1).attack(${s.tachi})${GTR_ADSR ?? ""}.release(${s.hanashi})${GTR_HIZUMI?.replaceAll("$A", s.akarusa) ?? gtrHizumi(ky).replaceAll("$A", s.akarusa)}.postgain(${s.oshi}).chorus(${N.gtrChorus})${N.gtrSpace > 0 ? `.space(${N.gtrSpace}, ${N.gtrSpaceHz}, ${N.gtrSpaceMs})` : ""}.pan(.4).delay(.14, .32, .22).room(${s.hibiki}).bus(2)`,
   ep: (s) => `note(${s.oto}).sound("gm_epiano1").velocity(${s.tsuyosa}).nudge(${s.zure}).gate(1).release(${s.hanashi}).gain(${N.epGain}).chorus(.35).pan(.6).room(.2)`,
   pad: (s) => `note(${s.oto}).sound("supersaw").velocity(${s.tsuyosa}).gate(1).attack(.12).release(${s.hanashi}).lpf(1600).gain(${N.padGain}).pan(.5).room(.35)`,
   brs: (s) => `note(${s.oto}).sound("sawtooth").unison(3).detune(.12).spread(.6).velocity(${s.tsuyosa}).gate(1).adsr(.012, .12, .7, .07).lpf(1500).lpenv(2).lpattack(.01).lpdecay(.18).lpsustain(.5).gain(${N.brsGain}).pan(.58).room(.25)`,
