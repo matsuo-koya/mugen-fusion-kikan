@@ -342,6 +342,7 @@ const TSUGI_AT = 0.03; let ROKUON = 0.95; export const setRokuon = (x) => { ROKU
 // 録音のギターは、鳴らしてから音量が半分に届くまで 11〜29 ms かかる(B3 から E6 まで 7 音で測った、2026-12-14)。句の頭のピッキングが遅れて聞こえるので、そのぶん早く鳴らす(持ち主「ソロの弾き始めが遅れ気味、そのあとは良くなる」)
 // ↑ は 32 番(オーバードライブの録音)での話。今のジャズギターの録音は 1 ms で立ち上がる(測った)ので、早めない
 const GTR_OKURE = 0;
+const CHO_VB = 0.6;   // 長い音をチョーキングで入る割合
 function kazaru(oto, dare, r, tick = 0.04, soloDa = false) {
   const tochuu = (n) => Math.round(Math.min(0.45, n * tick / ROKUON) * 1000) / 1000;   // n ティックぶん進んだ所(録音の長さに対する割合)
   let mae = null; const tsuika = []; oto.sort((a, b) => a.t - b.t); kyoujaku(oto, r);
@@ -353,6 +354,8 @@ function kazaru(oto, dare, r, tick = 0.04, soloDa = false) {
       if (e.tsuzuki) { e.at = TSUGI_AT; e.le = 0; e.v = mae ? mae.v : e.v; e.bg = tochuu(mae ? mae.d : 3); }   // 食って入った音の続き: 弾き直さない
       else if (soloDa && atama && e.d >= 3 && r.chance(0.75)) { e.sl = -r.pick([3, 4, 5]); if (mod(e.t, 48) !== 0) { e.sd = 0.07; e.n = -0.06; } else { e.sl = -3; e.sd = 0.035; } }
       // 句の頭だけピッキングし、途中は左手の運指(ハンマリング、プリング、スライド)でつなぐ(2026-12-13 持ち主)。同じ音の弾き直しと、7 フレットを超える跳躍は左手では届かないので弾く
+      // ビブラートを掛けられる長い音は、チョーキングで入ってから揺らすことを増やす(2026-12-27 持ち主「あまりチョーキングビブラートをしていないみたい」)。左手でつなぐより先に決める
+      else if (e.d >= (owari ? 12 : 18) && !juuon && e.p[0] >= 67 && r.chance(CHO_VB)) { choking = true; e.sl = r.chance(0.6) ? -2 : -1; e.sd = 0.06 + r() * 0.06; }
       else if (nagai && !owari && r.chance(0.3)) { choking = true; e.sl = r.chance(0.6) ? -2 : -1; e.sd = 0.06 + r() * 0.06; }
       else if (!juuon && !e.pick && sa !== 0 && Math.abs(sa) <= 7) { e.at = 0.002; e.le = 0; e.sl = sa; e.v *= 0.75; e.hidari = true; }
       else if (nagai && r.chance(0.5)) { choking = true; e.sl = r.chance(0.6) ? -2 : -1; e.sd = 0.06 + r() * 0.06; }
