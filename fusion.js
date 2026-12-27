@@ -99,6 +99,12 @@ const MOT_B_AGARI = ["x-x-x-x-x-x-x-x-", "x--x--x-x-x-x-x-", "x---x---x-x-xxxx",
 const OWARI_KATA = ["x---------------", "x--x------------", "x-x-x-----------", "x-----------...."];
 const UGOKI = [[1, 3], [-1, 3], [2, 1.5], [-2, 1.5], [0, 0.8], [3, 0.5], [-3, 0.5]];
 // 8 小節のメロディ: 2 小節の動機を 4 回。1・3 回目は同じ形、2 回目は後ろを変え、4 回目は長い音で終える。音は、その時の和音の音階から選ぶ
+// 経過音は小さめに(2026-12-27 持ち主の指示): 旋律の音のうち、その場の和音の音でなく、短い(8 分以下)か拍の頭でない音を弱める。長く伸ばす音は弱めない。
+// 句ごとの強弱(kyoujaku)が強さを付け直すので、そのあと(ensou の lead)で掛ける
+export const KEIKA = { v: 0.68 };
+const keika = (oto, bars) => oto.map((e) => { if (!Array.isArray(e.p) || e.p.length !== 1 || !(e.t >= 0)) return e;
+  const c = koodo(bars, e.t), soto = !SHITSU[c.q].t.includes(mod(e.p[0] - c.root, 12));
+  return soto && (e.d <= 6 || mod(e.t, 12) !== 0) && e.d < 16 ? { ...e, v: e.v * KEIKA.v } : e; });
 function utau(bars, r, { shu, lo, hi, naka, moto = null }) {
   const m = moto?.m ?? r.pick(MOT[shu]), ugoki = moto?.ugoki ?? Array.from({ length: 24 }, () => r.omomi(UGOKI)), out = [];
   // B メロは同じ 2 小節を 4 回くり返すと単調になる(2026-12-23 持ち主「B メロがいつも単調すぎる」)。前半は間を取る型の呼びかけ、3 回目は動きのある別の型で答え、4 回目はサビへ向けて上っていく。音域と強さも少しずつ上げる
@@ -497,7 +503,7 @@ export function ensou(kyoku, yaku, r, jou) {
   const tsugi = bars[0][0], hani = (d) => d === "gtr" ? [59, 86] : d === "syn" ? [60, 91] : [62, 89];
   jou.ep ??= { saki: false };
   // 主役の残響(2026-12-14 持ち主「ソロにはリバーブあった方がいい」)。旋律はこれまでの量、ソロのあいだだけ NERAI.soloRoom を足す
-  const lead = (dare, oto, soloDa = false) => { const es = kazaru(oto.map(e => ({ ...e })), dare, r, tick, soloDa);
+  const lead = (dare, oto, soloDa = false) => { const es = keika(kazaru(oto.map(e => ({ ...e })), dare, r, tick, soloDa), bars);   // 強弱(kazaru の中)を付けたあとで、経過音を弱める
     if (soloDa && NERAI.soloRoom) { const rm = Math.round(((kyoku.K.hammond && dare === "syn" ? 0.22 : HIBIKI[dare] ?? 0.2) + NERAI.soloRoom) * 100) / 100; for (const e of es) e.rm = rm; }
     tr[dare].push(...es); };
   if (yaku.shu === "intro") {                    // イントロ: 半分の確率で頭 2 小節をキメにする。主役は最後に駆け上がって入る

@@ -64,6 +64,8 @@
     <h2 id="dai">Press to begin</h2>
     <p id="shousai">曲も、メロディも、キメも、ソロも、押してから作ります。同じ演奏は二度と出ません。</p>
   </section>
+  <div class="botan-gyou"><button id="botan">演奏を始める</button><button id="rokuga">新しい曲を頭から MP4 に収録</button></div>
+  <p id="rokugaJou"></p>
   <div class="ima-gyou"><span id="yaku">待機中</span><span id="kai"></span></div>
   <section class="gakki">
     <figure id="butaiZu"><figcaption>ステージ<span>ソロの間は、その楽器へ寄ります</span></figcaption><canvas id="butai"></canvas>
@@ -80,8 +82,6 @@
   </section>
   <div id="hyou"></div>
   <label class="hensei">曲調<select id="hensei"><option value="omakase">おまかせ(曲ごとに替わる)</option><option value="shissou">疾走 16 ビート</option><option value="sawayaka">爽快ポップ</option><option value="natsu">夏のラテン</option><option value="kouha">硬派マイナー</option><option value="soul">ソウルなハモンド</option></select><span id="henseiJou"></span></label>
-  <div class="botan-gyou"><button id="botan">演奏を始める</button><button id="rokuga">新しい曲を頭から MP4 に収録</button></div>
-  <p id="rokugaJou"></p>
   <details id="fu"><summary>いま鳴っている譜面(walzer の曲として書いたもの)</summary><pre id="fumen"></pre></details>
   <footer>音は <a href="https://github.com/DominikScholz/walzer">walzer</a> (MIT) が鳴らしています。エレピとベースは FluidR3 (MIT)、ギターは tonejs-instruments の guitar-electric (Nicholaus P. Brosowsky、CC BY 3.0)、リリコン・シンセ・パッドは合成音、ドラムは uzu-drumkit と Sonic Pi (CC0)。</footer>
 </main>
