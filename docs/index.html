@@ -86,5 +86,14 @@
   <footer>音は <a href="https://github.com/DominikScholz/walzer">walzer</a> (MIT) が鳴らしています。エレピとベースは FluidR3 (MIT)、ギターは tonejs-instruments の guitar-electric (Nicholaus P. Brosowsky、CC BY 3.0)、リリコン・シンセ・パッドは合成音、ドラムは uzu-drumkit と Sonic Pi (CC0)。</footer>
 </main>
 <script type="module" src="app.js"></script>
+<script>
+(function () {
+  function post() {
+    window.parent.postMessage({type: 'nss-resize', height: document.documentElement.scrollHeight}, '*');
+  }
+  new ResizeObserver(post).observe(document.body);
+  window.addEventListener('load', post);
+})();
+</script>
 </body>
 </html>
