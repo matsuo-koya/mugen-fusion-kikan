@@ -44,6 +44,10 @@
   .hensei select { font: 400 15px var(--hon); letter-spacing: 0; padding: 8px 10px; background: var(--ai2); color: var(--kami); border: 2px solid var(--kami); border-radius: 0; }
   .hensei span { font-weight: 400; letter-spacing: 0; color: var(--usu); }
   .botan-gyou { display: flex; gap: 14px; flex-wrap: wrap; } .onryou { display: flex; align-items: center; gap: 10px; font: 700 14px var(--hon); letter-spacing: .1em; } .onryou input { width: 150px; accent-color: var(--kami); } .onryou span { font-weight: 400; letter-spacing: 0; min-width: 2.2em; font-variant-numeric: tabular-nums; }
+  .amp { gap: 12px 26px; }
+  .amp output { min-width: 3ch; color: var(--usu); font: 14px var(--fu); }
+  .amp label { display: flex; gap: 10px; align-items: center; }
+  .amp input { width: 124px; }
   #rokugaJou { margin: -14px 0 0; font-size: 14px; color: var(--usu); min-height: 1.6em; }
   button { align-self: flex-start; font: 700 17px var(--hon); padding: 12px 26px; border: 3px solid var(--kami); background: transparent; color: var(--kami); cursor: pointer; }
   button:hover:not(:disabled), button:focus-visible { background: var(--kami); color: var(--ai); outline: none; }
@@ -67,6 +71,11 @@
   </section>
   <div class="botan-gyou"><button id="botan">演奏を始める</button><button id="rokuga">新しい曲を頭から MP4 に収録</button><label class="onryou" for="onryou">音量<input type="range" id="onryou" min="0" max="100" step="1" value="100"><span id="onryouJi">100</span></label></div>
   <p id="rokugaJou"></p>
+  <div class="hensei amp">
+    <label>リードギター<select id="amp"><option value="fusion">Fusion Lead</option><option value="hot">Hot Lead</option><option value="warm">Warm Drive</option></select></label>
+    <label class="onryou">歪み<input type="range" min="0" max="100" id="drive"><output for="drive" id="driveValue"></output></label>
+    <label class="onryou">明るさ<input type="range" min="0" max="100" id="tone"><output for="tone" id="toneValue"></output></label>
+  </div>
   <div class="ima-gyou"><span id="yaku">待機中</span><span id="kai"></span></div>
   <section class="gakki">
     <figure id="butaiZu"><figcaption>ステージ<span>ソロの間は、その楽器へ寄ります</span></figcaption><canvas id="butai"></canvas>
@@ -83,10 +92,10 @@
   </section>
   <div id="hyou"></div>
   <label class="hensei">曲調<select id="hensei"><option value="omakase">おまかせ(曲ごとに替わる)</option><option value="shissou">疾走 16 ビート</option><option value="sawayaka">爽快ポップ</option><option value="natsu">夏のラテン</option><option value="kouha">硬派マイナー</option><option value="soul">ソウルなハモンド</option></select><span id="henseiJou"></span></label>
-  <details id="fu"><summary>いま鳴っている譜面(walzer の曲として書いたもの)</summary><pre id="fumen"></pre></details>
-  <footer>音は <a href="https://github.com/DominikScholz/walzer">walzer</a> (MIT) が鳴らしています。エレピとベースは FluidR3 (MIT)、ギターは tonejs-instruments の guitar-electric (Nicholaus P. Brosowsky、CC BY 3.0)、リリコン・シンセ・パッドは合成音、ドラムは uzu-drumkit と Sonic Pi (CC0)。</footer>
+  <details id="fu"><summary>いまの小節の譜面（位置 · MIDI音高または打楽器名 / 長さ、1拍 = 12）</summary><pre id="fumen"></pre></details>
+  <footer>Web Audio で演奏しています。ギターは <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> の guitar-electric（Nicholaus P. Brosowsky、<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>、冒頭の無音を除去して FLAC に変換）、ドラムは uzu-drumkit（Unlicense）、ほかは合成音です。</footer>
 </main>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=web-audio-1"></script>
 <script>
 (function () {
   function post() {

@@ -1,5 +1,5 @@
 // 無限フュージョン機関: 70〜80 年代の日本のフュージョンの様式で、曲(進行・メロディ・キメ)を作り、場面ごとにバンドの演奏を音の並びとして書き出す。
-// 鳴らすのは walzer。ここは音を出さず、{位置, 長さ, 音高, 強さ, …} の並びだけを作る。
+// ブラウザでは web/audio.js が鳴らす。ここは音を出さず、{位置, 長さ, 音高, 強さ, …} の並びだけを作る。
 // 位置の単位: 1 拍 = 12、1 小節 = 48、16 分 = 3。跳ねない。
 // 様式だけを借りる。特定の曲の旋律や構成は写さない。
 
@@ -572,7 +572,7 @@ export function hairi(kyoku, r) {
   return tr;
 }
 
-// ---- walzer の曲に書き出す ----
+// ---- 楽器の一覧と、従来のツール用の walzer 書き出し ----
 export const GAKKI = ["lyr", "gtr", "syn", "ep", "pad", "brs", "cut", "cut2", "cut3", "bass", "kick", "snare", "hat", "ride", "crash", "tom", "perc"];
 const OTO_NA = (m) => ["c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b"][mod(m, 12)] + (Math.floor(m / 12) - 1);
 const suu = (x) => { const s = (Math.round(x * 1000) / 1000).toString(); return s.startsWith("0.") ? s.slice(1) : s.startsWith("-0.") ? "-" + s.slice(2) : s; };

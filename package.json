@@ -2,5 +2,14 @@
   "name": "mugen-fusion-kikan",
   "private": true,
   "type": "module",
-  "dependencies": { "three": "^0.187.0" }
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test tools/audio.test.mjs"
+  }
 }

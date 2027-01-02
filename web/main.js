@@ -1,22 +1,34 @@
-// 無限フュージョン機関の画面側(無限ジャズコンボの画面を元にしている)。64 小節の輪を walzer に鳴らさせ、鳴っている所より先の小節だけを書き足し続ける。
-import { Player } from "../walzer/src/index.ts";
+// 44 小節の譜面を舞台と Web Audio で共有する。演奏時刻は曲ごとのテンポで積み上げる。
+import { createBand, loadSamples } from "./audio.js";
+import { amps, joinGuitar } from "./guitar.js";
 import { tsukuruButai } from "./butai.js";
-import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, kaku, ireru, yakuNa, yonDare, HENSEI, synIro, setGtrMukashi } from "../fusion.js";
+import { ransuu, tsukuruKyoku, shinkou, ensou, owari, hairi, ireru, yakuNa, yonDare, HENSEI, synIro } from "../fusion.js";
 
-// walzer 0.2.0 は ±1 を少しでも超えた音源を無効として曲ごと止める。Chrome が MP3 を戻すと 1.00006 が 1 つ出る
-// (FluidR3 のウッドベース)ので、戻した直後に ±1 へ収める。
-{ const moto = OfflineAudioContext.prototype.decodeAudioData;
-  OfflineAudioContext.prototype.decodeAudioData = async function (...a) { const b = await moto.apply(this, a);
-    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = d[i]; if (!(x <= 1 && x >= -1)) d[i] = x !== x ? 0 : Math.max(-1, Math.min(1, x)); } }
-    return b; }; }
-const WA = 44;                                   // 輪の小節数(パートが多いので、曲の文字数の上限 10 万字に収まるよう短くしている。48 だと最大 94,765 字まで来た)
+const WA = 44;
 const $ = (q) => document.querySelector(q);
 const q = new URLSearchParams(location.search);
-if (q.get("gtr") === "mukashi") setGtrMukashi();   // 比べ用: リードギターを前の音(walzer の歪み)に戻す(?gtr=mukashi)
+const preset = $("#amp"), drive = $("#drive"), tone = $("#tone");
+const ampSettings = () => ({ preset: preset.value, drive: +drive.value, tone: +tone.value });
+function setAmp() {
+  $("#driveValue").value = drive.value;
+  $("#toneValue").value = tone.value;
+  player?.setAmp(ampSettings());
+}
+preset.onchange = () => {
+  drive.value = amps[preset.value].drive;
+  tone.value = amps[preset.value].tone;
+  setAmp();
+};
+drive.oninput = tone.oninput = setAmp;
 const seed = +(q.get("seed") || Math.floor(Math.random() * 1e9));
 const r = ransuu(seed);
-const J = window.__combo = { seed, wa: {}, hyou: [], kakareta: 0, ima: -1, mawari: 0, maeWa: 0, kyokuTempo: 0, okuri: 0, kiroku: [], e: null };
-let player = null, kyoku = null, yakuNokori = [], jou = {}, kyokuBan = 0, okutteru = false, yogore = false, yoyaku = false, maeKyoku = null;
+const J = window.__combo = { seed, wa: {}, hyou: [], kakareta: 0, ima: -1, e: null };
+let modosu = null, player = null, kyoku = null, yakuNokori = [], jou = {}, kyokuBan = 0, maeKyoku = null, bank;
+if (Object.hasOwn(amps, q.get("amp"))) preset.value = q.get("amp");
+else if (q.get("gtr") === "mukashi") preset.value = "warm";
+preset.onchange();
+for (const slider of [drive, tone]) if (q.has(slider.id)) slider.value = q.get(slider.id);
+setAmp();
 
 // 次に書くひとかたまり(入り 1 小節 / コーラス / 終わり 2 小節)
 function tsugi() {
@@ -36,44 +48,39 @@ function te(tr) {                                // ビブラフォンのどち�
   return tr;
 }
 function kakitasu() {                            // 先が 24 小節を切ったら書き足す。鳴っている小節と次の小節には触らない
-  let kaita = false;
   while (J.kakareta - Math.max(0, J.ima) < 24) {
-    const k = tsugi();
+    const k = modosu || tsugi();
+    modosu = null;
     if (J.kakareta + k.nagasa - Math.max(0, J.ima) > WA - 3) { modosu = k; break; }
+    if (k.tr.gtr) k.tr.gtr = joinGuitar(k.tr.gtr);
     ireru(J.wa, k.tr, J.kakareta, k.nagasa, WA);
-    for (let b = 0; b < k.nagasa; b++) J.hyou[J.kakareta + b] = { kyoku: k.kyoku, yaku: k.yaku, b: (k.yaku.moto ?? 0) + b, bb: b };   // b = 進行表の中の位置、bb = 場面の中の位置
-    J.kakareta += k.nagasa; kaita = true;
+    for (let b = 0; b < k.nagasa; b++) {
+      const prev = J.hyou[J.kakareta - 1];
+      const at = prev ? prev.at + 240 / prev.kyoku.tempo : 0;
+      J.hyou[J.kakareta++] = { at, kyoku: k.kyoku, yaku: k.yaku, b: (k.yaku.moto ?? 0) + b, bb: b };
+    }
   }
-  return kaita;
-}
-let modosu = null; const _tsugi = tsugi; tsugi = function () { if (modosu) { const k = modosu; modosu = null; return k; } return _tsugi(); };
-
-const tempoNo = (bar) => (J.hyou[Math.min(bar, J.kakareta - 1)] || J.hyou[J.kakareta - 1]).kyoku;
-const GTR_BASE = new URL("audio/gtr/", location.href).href;
-const DAKE = q.get("dake") ? q.get("dake").split(",") : null;   // 調べる用: ?dake=lyr,kick でその楽器だけ鳴らす
-const genkou = (ky) => 'import { note, song, sound, samples } from "walzerjs";\n' + kaku(DAKE ? Object.fromEntries(Object.entries(J.wa).filter(([g]) => DAKE.some(x => g.startsWith(x)))) : J.wa, WA, ky.tempo, ky.swing, ky.dai, GTR_BASE, ky);
-
-async function okuru() {                         // 輪を書き直して渡す。walzer は次の小節の頭から新しい輪に替える
-  if (okutteru) return; okutteru = true; yogore = false;
-  try {
-    const ky = tempoNo(J.ima + 1), src = genkou(ky), t0 = performance.now();
-    const u = await player.update(src);
-    if (ky.tempo !== J.kyokuTempo) { let nokori = u.at - player.position(); if (nokori < 0) nokori += WA * 240 / J.kyokuTempo;
-      setTimeout(() => { J.kyokuTempo = ky.tempo; J.swing = ky.swing; }, Math.max(0, nokori * 1000)); }
-    J.okutta = ky.tempo; J.okuri++; J.src = src;
-    J.kiroku.push({ ima: J.ima, bar: u.bar, ms: Math.round(performance.now() - t0), tempo: ky.tempo, moji: src.length }); if (J.kiroku.length > 200) J.kiroku.shift();
-  } catch (e) { J.e = String(e); console.warn("[combo]", e); yogore = true; }
-  okutteru = false;
 }
 
+const DAKE = q.get("dake") ? q.get("dake").split(",") : null;
+const mimi = () => J.ctx.currentTime - (J.ctx.outputLatency || 0) - (J.ctx.baseLatency || 0);
+
+// タイマーは予約を補充するだけ。音の頭、曲の境目、画面は同じオーディオ時計を参照。
 function mawaru() {
   if (!player) return;
-  const byou = player.position(), w = Math.min(WA - 1, Math.floor(byou / (240 / J.kyokuTempo) + 1e-6));
-  if (w < J.maeWa - WA / 2) J.mawari++;          // 輪を一周した
-  J.maeWa = w; const ima = J.mawari * WA + w;
-  if (ima !== J.ima) { J.ima = ima; egaku(); }
-  if (kakitasu()) yogore = true;
-  if (yogore || tempoNo(J.ima + 1).tempo !== J.okutta) okuru();
+  const now = J.ctx.currentTime, heard = mimi(), before = J.ima;
+  while (J.hyou[J.ima + 1]?.at <= heard) {
+    J.ima++;
+    if (J.ima >= WA) delete J.hyou[J.ima - WA];
+    kakitasu();
+  }
+  if (before !== J.ima) egaku();
+  J.next = Math.max(J.next, J.ima);
+  while (J.hyou[J.next]?.at < now + 1.35) {
+    const h = J.hyou[J.next];
+    player.bar(J.wa, J.next % WA, h.kyoku, h.at, DAKE);
+    J.next++;
+  }
 }
 
 // ---- 画面 ----
@@ -91,37 +98,45 @@ function egaku() {
   const naka = h.yaku.shu === "hajime" || h.yaku.shu === "owari" ? -1 : h.b;
   [...hyou.children].forEach((d, i) => d.classList.toggle("ima", i === naka));
   $("#kai").textContent = naka < 0 ? "" : `${h.bb + 1} / ${h.yaku.nagasa} 小節`;
-  if ($("#fu").open && J.src) $("#fumen").textContent = J.src;
+  if ($("#fu").open) fumen();
+}
+function fumen() {
+  const w = J.ima % WA;
+  $("#fumen").textContent = Object.entries(J.wa).map(([g, track]) =>
+    g + "  " + (track[w] || []).map(e => e.t + "·" + e.p + "/" + e.d).join("  ")).join("\n");
 }
 
 async function hajimeru(rokuga) {
   const b = $("#botan"), rb = $("#rokuga"); b.disabled = rb.disabled = true; b.textContent = "音を読み込み中…";
+  $("#rokugaJou").textContent = "";
   try {
-    if (player) { clearInterval(J.toki); J.toki = 0; rokugaOwari(); try { player.dispose(); } catch (e) {} player = null; }   // 頭からやり直す
-    Object.assign(J, { wa: {}, hyou: [], kakareta: 0, ima: -1, mawari: 0, maeWa: 0 }); maeKyoku = kyoku || maeKyoku; kyoku = null; yakuNokori = []; modosu = null; yoyaku = !!rokuga; okutteru = false; yogore = false;
-    const base = new URL("./", location.href).href;
+    if (player) { clearInterval(J.toki); J.toki = 0; rokugaOwari(); player.dispose(); player = null; }   // 頭からやり直す
+    Object.assign(J, { wa: {}, hyou: [], kakareta: 0, ima: -1, next: 0, e: null });
+    maeKyoku = kyoku || maeKyoku; kyoku = null; yakuNokori = []; modosu = null;
     if (!J.ctx) { J.ctx = new AudioContext(); J.tap = J.ctx.createGain(); const deguchi = J.deguchi = J.ctx.createGain(); deguchi.gain.value = q.get("mute") ? 0 : onryouNoBai(); J.tap.connect(deguchi); deguchi.connect(J.ctx.destination); }   // ?mute=1 は試し用: 音を出さずに動かす
-    await J.ctx.resume(); await document.fonts.ready;
-    player = new Player({ context: J.ctx, output: J.tap, base, audio: base + "audio/", intensity: 1, onProgress: (p) => { if (!J.toki && p && p.total) b.textContent = `音を読み込み中… ${p.loaded ?? ""}/${p.total}`; } });
-    // 先に全部の音を読ませておく(途中で新しい音を取りに行くと、差し替えが小節に間に合わない)
-    const zen = (lo, hi) => { let s = []; for (let m = lo; m <= hi; m += 2) s.push(m); return s.join(" "); };
-    const jumbi = `import { note, song, sound, samples } from "walzerjs";
-const a = note("${zen(36, 96)}").sound("gm_epiano1").gain(0); const b = note("${zen(28, 54)}").sound("gm_slap_bass_1").gain(0); const b2 = note("${zen(28, 54)}").sound("gm_electric_bass_finger").gain(0);
-samples(${JSON.stringify({ gtrE: Object.fromEntries(["E2", "A2", "C3", "Fs3", "A3", "C4", "Fs4", "A4", "C5", "Ds5", "A5", "C6"].map(f => [f.toLowerCase(), f + ".flac"])) })}, "${GTR_BASE}"); const g = note("${zen(40, 90)}").sound("gtrE").gain(0); const d = sound("rd hh oh kick snare ht mt lt cr cb rim").gain(0); const go = note("${zen(52, 92)}").sound("gm_electric_guitar_jazz").gain(0);
-export default song({ bpm: 120, bars: 1 }, { a, b, b2, g, d, go });`;
-    await player.load(jumbi);
-    kakitasu(); const ky = tempoNo(0); J.kyokuTempo = J.okutta = ky.tempo; J.swing = ky.swing; J.src = genkou(ky);
-    await player.load(J.src);
-    if (rokuga) rokugaHajime(ky);
-    await player.play(0);
+    await J.ctx.resume();
+    bank ??= await loadSamples(J.ctx, (done, total) => { b.textContent = "音を読み込み中… " + done + "/" + total; });
+    player = createBand(J.ctx, J.tap, bank, ampSettings());
+    kakitasu();
+    if (rokuga) rokugaHajime(J.hyou[0].kyoku);
+    const start = J.ctx.currentTime + .13;
+    for (const h of J.hyou) h.at += start;
+    mawaru();
     const ban = J.loopBan = (J.loopBan || 0) + 1;
-    J.ima = -1; J.toki = setInterval(mawaru, 80); requestAnimationFrame(function f() { if (!player || ban !== J.loopBan) return; egakuGakki(); requestAnimationFrame(f); });
+    J.toki = setInterval(mawaru, 80); requestAnimationFrame(function f() { if (!player || ban !== J.loopBan) return; egakuGakki(); requestAnimationFrame(f); });
     b.textContent = "止める"; b.disabled = false; rb.disabled = false;
     if (rokuga) { rb.textContent = "収録を止めて保存(演奏は続く)"; rb.onclick = rokugaOwari; }
     b.onclick = () => { clearInterval(J.toki); J.toki = 0; rokugaOwari(); player.dispose(); player = null; b.textContent = "演奏を始める"; b.onclick = () => hajimeru(false); };
     $("#tane").textContent = "種 " + seed;
-  } catch (e) { J.e = String(e); b.textContent = "始められませんでした: " + e; console.error(e); }
+  } catch (e) {
+    clearInterval(J.toki); rokugaOwari(); player?.dispose(); player = null;
+    J.e = String(e); b.textContent = "再試行"; b.disabled = rb.disabled = false;
+    b.onclick = () => hajimeru(false);
+    $("#rokugaJou").textContent = "始められませんでした " + e;
+    console.error(e);
+  }
 }
+$("#fu").ontoggle = () => { if ($("#fu").open) fumen(); };
 
 // ---- 楽器の絵: いま鳴っている輪の音を、鳴る時刻に合わせて鍵盤とビブラフォンに映す ----
 // 色は CSS の値を読むが、読めなかったときのために同じ値をここにも持つ(iPhone の Safari は、外のスタイルシートを読み込み中だと空を返すことがある。空のままだと音符に色が乗らない)
@@ -136,14 +151,16 @@ function shiro(lo, hi) { const a = []; for (let m = lo; m <= hi; m++) if (!kuro(
 
 // いまの位置(輪の小節番号と、小節の中の位置 0〜48)。音が耳に届くまでの遅れを引く
 function imaDoko() {
-  const bar = 240 / J.kyokuTempo, zen = WA * bar, okure = (J.ctx.outputLatency || 0) + (J.ctx.baseLatency || 0);
-  const s = (((player.position() - okure) % zen) + zen) % zen, w = Math.min(WA - 1, Math.floor(s / bar));
-  return { w, tick: (s - w * bar) / bar * 48 };
+  const t = mimi();
+  let abs = Math.max(0, J.ima);
+  while (J.hyou[abs + 1]?.at <= t) abs++;
+  const h = J.hyou[abs];
+  return { abs, w: abs % WA, tick: (t - h.at) * h.kyoku.tempo / 5 };
 }
 // 前の小節・いまの小節・次の小節の音を、いまの小節の頭を 0 とした位置で並べる
 function mado(g, w) {
-  const a = [], sw = ((J.swing || 2 / 3) - 2 / 3) * 12;
-  for (const k of [-1, 0, 1]) for (const e of J.wa[g]?.[(w + k + WA) % WA] || []) a.push({ ...e, t: e.t + k * 48 + (e.t % 12 === 8 ? sw : 0) });
+  const a = [];
+  for (const k of [-1, 0, 1]) for (const e of J.wa[g]?.[(w + k + WA) % WA] || []) a.push({ ...e, t: e.t + k * 48 });
   return a;
 }
 
@@ -234,7 +251,7 @@ function egakuGosen(d, m) {
   if (!d) return;
   x.save(); x.beginPath(); x.rect(x0, 0, w - x0, h); x.clip();
   x.strokeStyle = IRO.shu; x.lineWidth = 2; x.beginPath(); x.moveTo(atama, yT - sp * 6.5); x.lineTo(atama, yB + sp * 1.5); x.stroke();
-  let abs = J.mawari * WA + d.w; if (d.w > J.maeWa + WA / 2) abs -= WA;
+  const abs = d.abs;
   for (let k = -1; k <= 4; k++) {
     const bar = abs + k; if (bar < 0 || bar >= J.kakareta) continue;
     const xb = atama + (k * 48 - d.tick) * pt, hh = J.hyou[bar]; if (xb > w + 10 || xb + 48 * pt < x0 - 10) continue;
@@ -243,7 +260,7 @@ function egakuGosen(d, m) {
       b.forEach((c, i) => x.fillText(c.na, xb + i * 24 * pt, yT - sp * 7.3)); }
     const ns = [];
     for (const [g, iro, zure] of [["lyr", IRO.shu, 0], ["syn", IRO.shu, 0], ["gtr", IRO.ao, 0], ["bass", IRO.kami, 12]]) {
-      const es = g === "gtr" ? gtrAwase(GTR.flatMap(k => J.wa[k]?.[((bar % WA) + WA) % WA] || []).filter(e => !e.tsuzuki).map(e => e.miseD ? { ...e, d: e.miseD } : e)) : J.wa[g]?.[((bar % WA) + WA) % WA] || [], sanren = new Set(es.filter(e => e.t % 12 === 4).map(e => Math.floor(e.t / 12)));
+      const es = g === "gtr" ? gtrAwase(GTR.flatMap(k => J.wa[k]?.[((bar % WA) + WA) % WA] || [])) : J.wa[g]?.[((bar % WA) + WA) % WA] || [], sanren = new Set(es.filter(e => e.t % 12 === 4).map(e => Math.floor(e.t / 12)));
       for (const e of es) { const tn = e.t % 12 === 8 && !sanren.has(Math.floor(e.t / 12)) ? e.t - 2 : e.t;
         const ue = e.p.filter(p => g !== "bass" && p >= 55), shita = e.p.filter(p => g === "bass" || p < 55).map(p => p + zure);
         if (ue.length) ns.push({ e, tn, ps: ue, iro, dan0: 30, y0: yT }); if (shita.length) ns.push({ e, tn, ps: shita, iro, dan0: 18, y0: yB }); }
@@ -278,7 +295,7 @@ let butai = null, erabi = "jidou", teAppu = false;   // teAppu = 指板や鍵盤
 try { butai = tsukuruButai($("#butai")); } catch (e) { J.e3d = String(e); $("#butaiZu").hidden = true; $("#heimen").open = true; }
 // いま誰が主役か。テーマは全体、ソロはその楽器、4 小節交換は 4 小節ごとに奏者とドラム、入りはドラム。切り替えは 8 分音符ひとつ早めに始める
 function shuyaku(d) {
-  let abs = J.mawari * WA + d.w; if (d.w > J.maeWa + WA / 2) abs -= WA; if (d.tick > 42) abs++;
+  let abs = d.abs; if (d.tick > 42) abs++;
   const h = J.hyou[abs]; if (!h) return { doko: "zen", yoko: 0, hensei: "fusionG" };
   const y = h.yaku, hensei = h.kyoku.hensei, n = y.nagasa || 1;
   // 照明の色のための場面。熱は、同じ奏者の次のコーラスへ向けてコーラスの中で少しずつ上げる

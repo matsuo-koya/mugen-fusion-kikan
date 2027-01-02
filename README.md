@@ -1,7 +1,7 @@
 # 無限フュージョン機関
 
 押すたびに新しい曲を作り、止めるまで演奏し続ける日本のフュージョンバンド。
-曲・メロディ・キメ・ソロ・伴奏は決まりごとと乱数で作り、音は [walzer](https://github.com/DominikScholz/walzer) が鳴らす。演奏中に生成 AI へは問い合わせない。
+曲・メロディ・キメ・ソロ・伴奏は決まりごとと乱数で作り、ブラウザの Web Audio API で演奏する。演奏中に生成 AI へは問い合わせない。
 
 [無限ジャズコンボ](https://github.com/matsuo-koya/mugen-jazz-combo) の土台の上に作った。
 
@@ -20,26 +20,36 @@
 主役は曲ごとにリリコン(シンセで作った吹く楽器の音)かギターに替わる。ソウルなハモンドではハモンドかギター。
 曲の形は、イントロ、A メロ 2 回、B メロ、サビ、ソロ 2 人、B メロ、サビ、ハモりのサビ、エンディング。
 
+## ギターを聴き比べる
+
+[ギターが主役の曲を開く](https://matsuo-koya.github.io/mugen-fusion-kikan/?fuu=kouha&seed=3) → 「演奏を始める」。ドラムの入りとイントロのあと、A メロからギターが鳴る。演奏中に「リードギター」を切り替えると、歪みと明るさのつまみもその音色の値に戻る。曲とテンポは変わらない。
+
+| 音色 | 特徴 | URL の値 |
+|---|---|---|
+| Fusion Lead | 中域に芯を残した標準のリード | `amp=fusion` |
+| Hot Lead | 高いゲインで倍音を強調 | `amp=hot` |
+| Warm Drive | ゲインと高域を抑えた柔らかい音 | `amp=warm` |
+
+- `?fuu=kouha&seed=3&amp=hot&drive=70&tone=55` のように初期値を指定できる。歪みと明るさは 0〜100。旧 `?gtr=mukashi` は Warm Drive に対応する。
+- `&dake=gtr` を付けるとリードギターだけが聴ける。ほかのパートだけの小節は無音。
+- リードはクリーンの録音を使い、弦を合わせてからアンプに通す。入力 EQ、4 倍オーバーサンプリングの非対称歪み 2 段、合成したキャビネットのインパルス応答、出力 EQ、左右で時刻の違う反射とディレイを使う。特定機種の実測モデルではない。
+- 食って入る音とビブラートの後半を前の音につなぎ、同じ弦の音程を時間に沿って変える。ハンマリングとプリングではピックが当たる瞬間を飛ばす。カッティングは別系統で鳴らす。
+
 ## 中身
 
-- `fusion.js` 曲と演奏を作る。音は出さず、walzer の曲(文字列)を書き出す
-- `web/` 画面。44 小節の輪を walzer に鳴らさせ、鳴っている所より先の小節だけを書き足し続ける。立体のステージ(three.js)、流れる五線譜、MP4 収録
-- `audio/gtr/` カッティングのギターの録音(頭の無音を切ったもの)
-- `audio/gtrs/` リードギターの音。歪んだギターの長い音を 12 個、3 半音おきに切り出したもの。あいだの高さは近い音をずらして鳴らす。前の音に戻すには URL に `?gtr=mukashi`
-- `walzer/` 演奏エンジン walzer(MIT、Dominik Scholz 作)に手を入れたもの(https://github.com/matsuo-koya/walzer の枝 `fusion-fx`)。歪みの後ろの音色の段(`postlpf` `posthpf` `posteq`)と、左右に広がるコーラス(`space`)を足してある。リードギターはこのコーラスを使う
-- `docs/` GitHub Pages に出している一式(`tools/pages.sh` が作る)
-- `tools/kubaru.sh` まとめて自分のサーバーへ配る(配り先は `tools/kubaru.local` に書く)
-- `tools/ikkyoku.mjs` 1 曲を walzer の曲ファイルにする
-- `tools/stem.sh` `tools/hakaru.py` 楽器ごとに書き出して音量と帯域を測る
-- `walzer/` 音を鳴らすエンジン(サブモジュール、MIT)
+- `fusion.js` が曲と演奏データを作る。1 拍は 12、1 小節は 48。
+- `web/main.js` が 44 小節の譜面を更新し、音声時計で小節の開始時刻を決める。舞台、五線譜、MP4 収録で同じ演奏を使う。音量つまみはモニター専用。ギターの調整は録音にも入る。
+- `web/audio.js` が全パートを再生する。ギターとドラムの FLAC は同じサイトから初回に読み込む。外部の音源サーバー、WASM、AudioWorklet は不要。
+- `web/guitar.js` がリードギターの奏法とアンプを担当する。
+- `tools/build.mjs` が GitHub Pages 用の `docs/` を作る。別サーバー用は `sh tools/kubaru.sh all`（配り先は `tools/kubaru.local`）。
+- 旧版と比較するため、従来の書き出し用に `tools/ikkyoku.mjs`、`tools/stem.sh`、`audio/gtrs/`、[walzer](https://github.com/matsuo-koya/walzer) サブモジュールを残している。これらのツールの音色はブラウザ版とは異なる。
 
 ## 用意
 
 ```sh
-git submodule update --init
 npm ci
-(cd walzer && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci)
-sh tools/pages.sh        # docs/ に一式ができる
+npm test
+npm run build
 python3 -m http.server 8000 --directory docs
 ```
 
@@ -52,14 +62,10 @@ python3 -m http.server 8000 --directory docs
 
 ## 音源の出どころ
 
-- リリコン、シンセ、パッド、ブラス、ハモンド、コンガ: 合成音
-- リードギター: 作者が用意した録音から切り出した 12 音(`audio/gtrs/`)
-- エレピ、ベース: FluidR3 GM (MIT、実行時に取得)。`?gtr=mukashi` のリードギターも同じ音源で、クリーンのジャズギターの録音を歪ませたもの
-- カッティングのギター: tonejs-instruments の guitar-electric (Nicholaus P. Brosowsky、CC BY 3.0)。頭の無音を切って FLAC にした
-- ドラム: uzu-drumkit と Sonic Pi (CC0)
-
-それぞれの許諾文は `docs/audio/` と `docs/engine/` に置いてある。
+- ギターは [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) の guitar-electric（Nicholaus P. Brosowsky、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）。頭の無音を切って FLAC に変換した。録音の詳細は `audio/gtr/CREDITS.txt`。
+- ドラムは uzu-drumkit（Unlicense）。出典と変換方法は `audio/UZU-SOURCES.json` に記録している。
+- リリコン、シンセ、パッド、ブラス、ハモンド、コンガ、エレピ、ベースはブラウザで合成する。
 
 ## ライセンス
 
-このリポジトリのコードは MIT ライセンス([LICENSE](LICENSE))。walzer と音源はそれぞれの許諾に従う(上の「音源の出どころ」と `docs/audio/`、`docs/engine/` を参照)。
+このリポジトリのコードは MIT ライセンス（[LICENSE](LICENSE)）。各音源と従来の書き出し用の walzer にはそれぞれの許諾が適用される。
